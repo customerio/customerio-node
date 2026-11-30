@@ -640,7 +640,7 @@ export type ImportInput = {
   data_file_url: string;
   /** What the CSV loads (required). */
   type: ImportType;
-  /** Which identifier the CSV keys rows by. `id`/`email` for people, events & devices; `id`/`email`/`cio_id` for relationships. */
+  /** Which identifier the CSV keys rows by. `id`/`email` for people, events & devices; `id`/`email`/`cio_id` for relationships. The API requires it for every type except `object`. */
   identifier?: 'id' | 'email' | 'cio_id';
   /** Object type id — required when `type` is `object`. */
   object_type_id?: string | number;
