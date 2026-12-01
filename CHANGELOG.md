@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.6.0](https://github.com/customerio/customerio-node/compare/v5.5.2...v5.6.0) (2026-12-01)
+
+
+### Features
+
+* **api:** accept device as an import type ([#275](https://github.com/customerio/customerio-node/issues/275)) ([da7ec48](https://github.com/customerio/customerio-node/commit/da7ec4872e45dd444b45569fba1f7b19e48a4d4c))
+
 ## [5.5.2](https://github.com/customerio/customerio-node/compare/v5.5.1...v5.5.2) (2026-11-24)
 
 
