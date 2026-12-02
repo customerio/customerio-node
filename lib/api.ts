@@ -735,6 +735,8 @@ export type DeliveryExportRequestOptions = {
   metric?: DeliveryExportMetric;
   /** When `true`, include draft messages. Defaults to `false`. */
   drafts?: boolean;
+  /** Restrict the export to one message template (content) of the one-time send. */
+  template_id?: number;
 };
 
 const BROADCASTS_ALLOWED_RECIPIENT_FIELDS = {
@@ -1000,15 +1002,19 @@ export class APIClient {
    * Start an export of people matching a filter.
    *
    * @param filters Filter expression (segment / attribute / and / or / not).
+   * @param attributes Person attributes to include as extra columns in the export. Omit for the default columns.
    * @returns The parsed JSON response body, including the new export's id.
    * @throws {MissingParamError} If `filters` is `null` or `undefined`.
    */
-  createCustomersExport(filters: Filter) {
+  createCustomersExport(filters: Filter, attributes?: string[]) {
     if (filters == null) {
       throw new MissingParamError('filters');
     }
 
-    return this.request.post(`${this.apiRoot}/exports/customers`, { filters });
+    return this.request.post(`${this.apiRoot}/exports/customers`, {
+      filters,
+      ...(attributes !== undefined && { attributes }),
+    });
   }
 
   /**
