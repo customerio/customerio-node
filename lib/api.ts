@@ -2091,6 +2091,39 @@ export class APIClient {
   }
 
   /**
+   * Cancel a broadcast trigger scheduled with `scheduled_at` before it fires.
+   * The API takes no request body.
+   *
+   * A trigger with a `rate_limit` can also be cancelled while it sends: no more
+   * people enter the broadcast, and people who already entered continue through
+   * the workflow. Cancelling a trigger that is already cancelled succeeds and
+   * returns it unchanged. The broadcast itself is not cancelled, so you can
+   * trigger it again.
+   *
+   * The API responds `409` when the trigger can't be cancelled: it is resolving
+   * its audience, sending without a `rate_limit`, or has already sent. It
+   * responds `404` when the broadcast or trigger doesn't exist.
+   *
+   * @param broadcastId The broadcast (campaign) id.
+   * @param triggerId The trigger id returned by `triggerBroadcast`.
+   * @returns The parsed JSON response body (`{ trigger: {...} }`, with `cancelled_at` set).
+   * @throws {MissingParamError} If `broadcastId` or `triggerId` is empty.
+   */
+  cancelBroadcastTrigger(broadcastId: string | number, triggerId: string | number) {
+    if (isEmpty(broadcastId)) {
+      throw new MissingParamError('broadcastId');
+    }
+
+    if (isEmpty(triggerId)) {
+      throw new MissingParamError('triggerId');
+    }
+
+    return this.request.post(
+      `${this.apiRoot}/campaigns/${encodeURIComponent(broadcastId)}/triggers/${encodeURIComponent(triggerId)}/cancel`,
+    );
+  }
+
+  /**
    * List the broadcasts in your workspace.
    *
    * @returns The parsed JSON response body (`{ broadcasts: [...] }`).

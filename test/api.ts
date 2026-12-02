@@ -1529,6 +1529,14 @@ test('#getBroadcastTriggerErrors: paginates and validates', (t) => {
   t.true(get.calledWith(`${API}/campaigns/1/triggers/5/errors?start=c&limit=10`));
 });
 
+test('#cancelBroadcastTrigger: posts to triggers/{id}/cancel (no body) and validates', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.throws(() => t.context.client.cancelBroadcastTrigger('', 5), { message: 'broadcastId is required' });
+  t.throws(() => t.context.client.cancelBroadcastTrigger(1, ''), { message: 'triggerId is required' });
+  t.context.client.cancelBroadcastTrigger(1, 5);
+  t.true(post.calledOnceWithExactly(`${API}/campaigns/1/triggers/5/cancel`));
+});
+
 // --- Batch 5: Broadcasts (CDP-6269) ---
 
 test('#listBroadcasts: gets the broadcasts endpoint', (t) => {
