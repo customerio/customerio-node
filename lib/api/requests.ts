@@ -9,9 +9,16 @@ const SEND_IN_APP_BRAND = Symbol.for('customerio-node.SendInAppRequest');
 
 export type Identifiers = { id: string | number } | { email: string };
 
+/**
+ * Identifies the person by their `cio_id`, the immutable identifier Customer.io
+ * assigns when the person is added. Every transactional send request accepts it
+ * in `identifiers` alongside the {@link Identifiers} forms.
+ */
+export type CioIdIdentifier = { cio_id: string };
+
 export type SendEmailRequestRequiredOptions = {
   to: string;
-  identifiers: Identifiers;
+  identifiers: Identifiers | CioIdIdentifier;
 };
 
 export type SendEmailRequestOptionalOptions = Partial<{
@@ -32,6 +39,12 @@ export type SendEmailRequestOptionalOptions = Partial<{
   send_at: number;
   disable_css_preprocessing: boolean;
   language: string;
+  /**
+   * When `true` and `transactional_message_id` is a trigger name that doesn't match
+   * a message yet, Customer.io creates an empty message with that trigger name.
+   * Numeric ids ignore it.
+   */
+  auto_create: boolean;
 }>;
 
 export type SendEmailRequestWithTemplate = SendEmailRequestRequiredOptions &
@@ -68,6 +81,7 @@ const EMAIL_OPTIONAL_KEYS = [
   'send_at',
   'disable_css_preprocessing',
   'language',
+  'auto_create',
 ] as const satisfies ReadonlyArray<keyof SendEmailRequestOptionalOptions>;
 
 /**
@@ -158,7 +172,7 @@ export type SendPushCustomPayload = {
 };
 
 export type SendPushRequestRequiredOptions = {
-  identifiers: Identifiers;
+  identifiers: Identifiers | CioIdIdentifier;
   transactional_message_id: string | number;
 };
 
@@ -178,6 +192,12 @@ export type SendPushRequestOptionalOptions = Partial<{
   custom_data: Record<string, string>;
   device: Record<string, any>;
   custom_device: Record<string, any>;
+  /**
+   * When `true` and `transactional_message_id` is a trigger name that doesn't match
+   * a message yet, Customer.io creates an empty message with that trigger name.
+   * Numeric ids ignore it.
+   */
+  auto_create: boolean;
 }>;
 
 export type SendPushRequestWithoutCustomPayload = SendPushRequestRequiredOptions & SendPushRequestOptionalOptions & {};
@@ -207,6 +227,7 @@ const PUSH_OPTIONAL_KEYS = [
   'link',
   'sound',
   'custom_data',
+  'auto_create',
 ] as const satisfies ReadonlyArray<keyof SendPushRequestOptionalOptions>;
 
 /**
@@ -242,7 +263,7 @@ export class SendPushRequest {
 export type SMSMessage = Partial<SendSMSRequestOptions>;
 
 export type SendSMSRequestRequiredOptions = {
-  identifiers: Identifiers;
+  identifiers: Identifiers | CioIdIdentifier;
   transactional_message_id: string | number;
 };
 
@@ -254,6 +275,19 @@ export type SendSMSRequestOptionalOptions = Partial<{
   message_data: Record<string, any>;
   send_at: number;
   language: string;
+  /**
+   * The phone number (E.164) or sender ID the SMS is sent from. It must be verified
+   * in your Twilio account. Overrides the message's sender.
+   */
+  from: string;
+  /** Whether to track link clicks in this SMS. Defaults to the message's own setting. */
+  tracked: boolean;
+  /**
+   * When `true` and `transactional_message_id` is a trigger name that doesn't match
+   * a message yet, Customer.io creates an empty message with that trigger name.
+   * Numeric ids ignore it.
+   */
+  auto_create: boolean;
 }>;
 
 export type SendSMSRequestOptions = SendSMSRequestRequiredOptions & SendSMSRequestOptionalOptions & {};
@@ -266,6 +300,9 @@ const SMS_OPTIONAL_KEYS = [
   'message_data',
   'send_at',
   'language',
+  'from',
+  'tracked',
+  'auto_create',
 ] as const satisfies ReadonlyArray<keyof SendSMSRequestOptionalOptions>;
 
 /**
@@ -291,12 +328,17 @@ export class SendSMSRequest {
 export type WhatsAppMessage = Partial<SendWhatsAppRequestOptions>;
 
 export type SendWhatsAppRequestRequiredOptions = {
-  identifiers: Identifiers;
+  identifiers: Identifiers | CioIdIdentifier;
   transactional_message_id: string | number;
 };
 
 export type SendWhatsAppRequestOptionalOptions = Partial<{
   to: string;
+  /**
+   * The WhatsApp-approved sender (E.164 phone number or sender ID) the message is
+   * sent from. Overrides the message's sender.
+   */
+  from: string;
   tracked: boolean;
   disable_message_retention: boolean;
   send_to_unsubscribed: boolean;
@@ -310,6 +352,7 @@ export type SendWhatsAppRequestOptions = SendWhatsAppRequestRequiredOptions & Se
 
 const WHATSAPP_OPTIONAL_KEYS = [
   'to',
+  'from',
   'tracked',
   'disable_message_retention',
   'send_to_unsubscribed',
@@ -345,7 +388,7 @@ export class SendWhatsAppRequest {
 export type InboxMessage = Partial<SendInboxMessageRequestOptions>;
 
 export type SendInboxMessageRequestRequiredOptions = {
-  identifiers: Identifiers;
+  identifiers: Identifiers | CioIdIdentifier;
   transactional_message_id: string | number;
 };
 
@@ -355,6 +398,14 @@ export type SendInboxMessageRequestOptionalOptions = Partial<{
   message_data: Record<string, any>;
   send_at: number;
   language: string;
+  /** Optional recipient override. Usually not needed: the message goes to the person in `identifiers`. */
+  to: string;
+  /**
+   * When `true` and `transactional_message_id` is a trigger name that doesn't match
+   * a message yet, Customer.io creates an empty message with that trigger name.
+   * Numeric ids ignore it.
+   */
+  auto_create: boolean;
 }>;
 
 export type SendInboxMessageRequestOptions = SendInboxMessageRequestRequiredOptions &
@@ -366,6 +417,8 @@ const INBOX_OPTIONAL_KEYS = [
   'message_data',
   'send_at',
   'language',
+  'to',
+  'auto_create',
 ] as const satisfies ReadonlyArray<keyof SendInboxMessageRequestOptionalOptions>;
 
 /**
@@ -392,7 +445,7 @@ export class SendInboxMessageRequest {
 export type InAppMessage = Partial<SendInAppRequestOptions>;
 
 export type SendInAppRequestRequiredOptions = {
-  identifiers: Identifiers;
+  identifiers: Identifiers | CioIdIdentifier;
   transactional_message_id: string | number;
 };
 
@@ -402,6 +455,12 @@ export type SendInAppRequestOptionalOptions = Partial<{
   message_data: Record<string, any>;
   send_at: number;
   language: string;
+  /**
+   * When `true` and `transactional_message_id` is a trigger name that doesn't match
+   * a message yet, Customer.io creates an empty message with that trigger name.
+   * Numeric ids ignore it.
+   */
+  auto_create: boolean;
 }>;
 
 export type SendInAppRequestOptions = SendInAppRequestRequiredOptions & SendInAppRequestOptionalOptions & {};
@@ -412,6 +471,7 @@ const IN_APP_OPTIONAL_KEYS = [
   'message_data',
   'send_at',
   'language',
+  'auto_create',
 ] as const satisfies ReadonlyArray<keyof SendInAppRequestOptionalOptions>;
 
 /**

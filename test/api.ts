@@ -911,6 +911,95 @@ ID_INPUTS.forEach(([input, expected]) => {
   });
 });
 
+test('#sendEmail: forwards a cio_id identifier and auto_create', (t) => {
+  sinon.stub(t.context.client.request, 'post');
+  let req = new SendEmailRequest({
+    to: 'test@example.com',
+    identifiers: { cio_id: 'a1b2' },
+    transactional_message_id: 'welcome',
+    auto_create: true,
+  });
+  t.context.client.sendEmail(req);
+  t.truthy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/email`, req.message));
+  t.deepEqual(req.message.identifiers, { cio_id: 'a1b2' });
+  t.true(req.message.auto_create);
+});
+
+test('#sendPush: forwards a cio_id identifier and auto_create', (t) => {
+  sinon.stub(t.context.client.request, 'post');
+  let req = new SendPushRequest({
+    identifiers: { cio_id: 'a1b2' },
+    transactional_message_id: 'welcome',
+    auto_create: true,
+  });
+  t.context.client.sendPush(req);
+  t.truthy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/push`, req.message));
+  t.deepEqual(req.message.identifiers, { cio_id: 'a1b2' });
+  t.true(req.message.auto_create);
+});
+
+test('#sendSMS: forwards from, tracked, auto_create and a cio_id identifier', (t) => {
+  sinon.stub(t.context.client.request, 'post');
+  let req = new SendSMSRequest({
+    to: '+1234567890',
+    identifiers: { cio_id: 'a1b2' },
+    transactional_message_id: 'verify',
+    from: '+15551234567',
+    tracked: false,
+    auto_create: true,
+  });
+  t.context.client.sendSMS(req);
+  t.truthy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/sms`, req.message));
+  t.deepEqual(req.message.identifiers, { cio_id: 'a1b2' });
+  t.is(req.message.from, '+15551234567');
+  t.false(req.message.tracked);
+  t.true(req.message.auto_create);
+});
+
+test('#sendWhatsApp: forwards from and a cio_id identifier', (t) => {
+  sinon.stub(t.context.client.request, 'post');
+  let req = new SendWhatsAppRequest({
+    to: '+1234567890',
+    identifiers: { cio_id: 'a1b2' },
+    transactional_message_id: 1,
+    from: '+15551234567',
+  });
+  t.context.client.sendWhatsApp(req);
+  t.truthy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/whatsapp`, req.message));
+  t.deepEqual(req.message.identifiers, { cio_id: 'a1b2' });
+  t.is(req.message.from, '+15551234567');
+});
+
+test('#sendInboxMessage: forwards to, auto_create and a cio_id identifier', (t) => {
+  sinon.stub(t.context.client.request, 'post');
+  let req = new SendInboxMessageRequest({
+    identifiers: { cio_id: 'a1b2' },
+    transactional_message_id: 'order_shipped',
+    to: 'user_123',
+    auto_create: true,
+  });
+  t.context.client.sendInboxMessage(req);
+  t.truthy(
+    (t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/inbox_message`, req.message),
+  );
+  t.deepEqual(req.message.identifiers, { cio_id: 'a1b2' });
+  t.is(req.message.to, 'user_123');
+  t.true(req.message.auto_create);
+});
+
+test('#sendInApp: forwards auto_create and a cio_id identifier', (t) => {
+  sinon.stub(t.context.client.request, 'post');
+  let req = new SendInAppRequest({
+    identifiers: { cio_id: 'a1b2' },
+    transactional_message_id: 'order_confirmation',
+    auto_create: true,
+  });
+  t.context.client.sendInApp(req);
+  t.truthy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/in_app`, req.message));
+  t.deepEqual(req.message.identifiers, { cio_id: 'a1b2' });
+  t.true(req.message.auto_create);
+});
+
 test('sendEmail: cross-copy branded object passes instanceof check', (t) => {
   sinon.stub(t.context.client.request, 'post');
 
@@ -1189,6 +1278,14 @@ test('#getTransactionalMessageContents: gets the contents endpoint and validates
   t.throws(() => t.context.client.getTransactionalMessageContents(''), { message: 'transactionalId is required' });
   t.context.client.getTransactionalMessageContents(3);
   t.true(get.calledWith(`${API}/transactional/3/contents`));
+});
+
+test('#getTransactionalMessageContent: gets one content variant and validates', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.throws(() => t.context.client.getTransactionalMessageContent('', 5), { message: 'transactionalId is required' });
+  t.throws(() => t.context.client.getTransactionalMessageContent(3, ''), { message: 'contentId is required' });
+  t.context.client.getTransactionalMessageContent(3, 5);
+  t.true(get.calledWith(`${API}/transactional/3/contents/5`));
 });
 
 test('#getTransactionalMessageLanguage: gets a translation and validates', (t) => {

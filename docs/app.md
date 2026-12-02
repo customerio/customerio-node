@@ -479,6 +479,19 @@ api.getTransactionalMessageContents(3);
 
 - **transactionalId**: The transactional message's numeric id (required)
 
+### api.getTransactionalMessageContent(transactionalId, contentId)
+
+Get a single content variant (translation) of a transactional message by its id.
+
+```javascript
+api.getTransactionalMessageContent(3, 5);
+```
+
+#### Options
+
+- **transactionalId**: The transactional message's numeric id (required)
+- **contentId**: The content variant's numeric id (required)
+
 ### api.getTransactionalMessageLanguage(transactionalId, language)
 
 Get a single-language translation of a transactional message.
