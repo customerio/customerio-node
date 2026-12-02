@@ -10,7 +10,6 @@ export type { KeyCapability, ResponseLike } from './lib/utils';
 export type { RequestDefaults, RetryOptions, PushRequestData, MetricRequestData } from './lib/request';
 export type {
   Identifiers,
-  CioIdIdentifier,
   SendEmailRequestOptions,
   SendPushRequestOptions,
   SendSMSRequestOptions,

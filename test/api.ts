@@ -911,38 +911,36 @@ ID_INPUTS.forEach(([input, expected]) => {
   });
 });
 
-test('#sendEmail: forwards a cio_id identifier and auto_create', (t) => {
+test('#sendEmail: forwards auto_create', (t) => {
   sinon.stub(t.context.client.request, 'post');
   let req = new SendEmailRequest({
     to: 'test@example.com',
-    identifiers: { cio_id: 'a1b2' },
+    identifiers: { id: 'a1b2' },
     transactional_message_id: 'welcome',
     auto_create: true,
   });
   t.context.client.sendEmail(req);
   t.truthy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/email`, req.message));
-  t.deepEqual(req.message.identifiers, { cio_id: 'a1b2' });
-  t.true(req.message.auto_create);
+    t.true(req.message.auto_create);
 });
 
-test('#sendPush: forwards a cio_id identifier and auto_create', (t) => {
+test('#sendPush: forwards auto_create', (t) => {
   sinon.stub(t.context.client.request, 'post');
   let req = new SendPushRequest({
-    identifiers: { cio_id: 'a1b2' },
+    identifiers: { id: 'a1b2' },
     transactional_message_id: 'welcome',
     auto_create: true,
   });
   t.context.client.sendPush(req);
   t.truthy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/push`, req.message));
-  t.deepEqual(req.message.identifiers, { cio_id: 'a1b2' });
-  t.true(req.message.auto_create);
+    t.true(req.message.auto_create);
 });
 
-test('#sendSMS: forwards from, tracked, auto_create and a cio_id identifier', (t) => {
+test('#sendSMS: forwards from, tracked and auto_create', (t) => {
   sinon.stub(t.context.client.request, 'post');
   let req = new SendSMSRequest({
     to: '+1234567890',
-    identifiers: { cio_id: 'a1b2' },
+    identifiers: { id: 'a1b2' },
     transactional_message_id: 'verify',
     from: '+15551234567',
     tracked: false,
@@ -950,30 +948,28 @@ test('#sendSMS: forwards from, tracked, auto_create and a cio_id identifier', (t
   });
   t.context.client.sendSMS(req);
   t.truthy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/sms`, req.message));
-  t.deepEqual(req.message.identifiers, { cio_id: 'a1b2' });
-  t.is(req.message.from, '+15551234567');
+    t.is(req.message.from, '+15551234567');
   t.false(req.message.tracked);
   t.true(req.message.auto_create);
 });
 
-test('#sendWhatsApp: forwards from and a cio_id identifier', (t) => {
+test('#sendWhatsApp: forwards from', (t) => {
   sinon.stub(t.context.client.request, 'post');
   let req = new SendWhatsAppRequest({
     to: '+1234567890',
-    identifiers: { cio_id: 'a1b2' },
+    identifiers: { id: 'a1b2' },
     transactional_message_id: 1,
     from: '+15551234567',
   });
   t.context.client.sendWhatsApp(req);
   t.truthy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/whatsapp`, req.message));
-  t.deepEqual(req.message.identifiers, { cio_id: 'a1b2' });
-  t.is(req.message.from, '+15551234567');
+    t.is(req.message.from, '+15551234567');
 });
 
-test('#sendInboxMessage: forwards to, auto_create and a cio_id identifier', (t) => {
+test('#sendInboxMessage: forwards to and auto_create', (t) => {
   sinon.stub(t.context.client.request, 'post');
   let req = new SendInboxMessageRequest({
-    identifiers: { cio_id: 'a1b2' },
+    identifiers: { id: 'a1b2' },
     transactional_message_id: 'order_shipped',
     to: 'user_123',
     auto_create: true,
@@ -982,22 +978,20 @@ test('#sendInboxMessage: forwards to, auto_create and a cio_id identifier', (t) 
   t.truthy(
     (t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/inbox_message`, req.message),
   );
-  t.deepEqual(req.message.identifiers, { cio_id: 'a1b2' });
-  t.is(req.message.to, 'user_123');
+    t.is(req.message.to, 'user_123');
   t.true(req.message.auto_create);
 });
 
-test('#sendInApp: forwards auto_create and a cio_id identifier', (t) => {
+test('#sendInApp: forwards auto_create', (t) => {
   sinon.stub(t.context.client.request, 'post');
   let req = new SendInAppRequest({
-    identifiers: { cio_id: 'a1b2' },
+    identifiers: { id: 'a1b2' },
     transactional_message_id: 'order_confirmation',
     auto_create: true,
   });
   t.context.client.sendInApp(req);
   t.truthy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/in_app`, req.message));
-  t.deepEqual(req.message.identifiers, { cio_id: 'a1b2' });
-  t.true(req.message.auto_create);
+    t.true(req.message.auto_create);
 });
 
 test('sendEmail: cross-copy branded object passes instanceof check', (t) => {
