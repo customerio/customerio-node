@@ -536,6 +536,33 @@ export type CollectionUpdate = {
   url?: string;
 };
 
+/**
+ * Options for {@link APIClient.getCollectionContent}. Without any, the API returns the whole
+ * collection, as before. `keys` reads rows by key; `cursor` and `limit` read one page of rows.
+ * Either way the API returns `{ rows: [...], next_cursor? }` instead of the whole collection.
+ */
+export type CollectionContentOptions = {
+  /**
+   * Keys of the rows to read. The collection needs a key field. Rows come back in the order of
+   * `keys`, and keys that match no row are left out. Each key is sent as its own `keys`
+   * parameter, so a key may hold a comma when you pass more than one. When `keys` is set the
+   * API ignores `cursor` and `limit`.
+   */
+  keys?: string[];
+  /** The `next_cursor` from the previous page. Leave it out to read the first page. */
+  cursor?: string;
+  /** Rows per page, 1–1000. Defaults to 1000. A page holds up to 4 MB, so it can hold fewer. */
+  limit?: number;
+};
+
+/** Options for {@link APIClient.getCollectionSyncRejects}. */
+export type CollectionSyncRejectsOptions = {
+  /** The `next_cursor` from the previous page. Leave it out to read the first page. */
+  cursor?: string;
+  /** Rejected rows per page, 1–1000. Defaults to 100. */
+  limit?: number;
+};
+
 /** An email-suppression category for the ESP (deliverability) endpoints. */
 export type SuppressionType = 'blocks' | 'bounces' | 'spam_reports' | 'invalid_emails';
 
@@ -3577,18 +3604,42 @@ export class APIClient {
   }
 
   /**
-   * Get a collection's content — the full array of data rows.
+   * Get a collection's content — its data rows.
+   *
+   * Pass `options.keys` to read specific rows by key, or `options.cursor` / `options.limit` to
+   * read one page of rows; both return `{ rows: [...], next_cursor? }`. `next_cursor` is the
+   * `cursor` for the next page, absent on the last page and on reads by key. The API responds
+   * `409` when the collection's rows were replaced since the cursor was read (start again
+   * without one), and `422` for `keys` when the collection has no key field.
+   *
+   * Without `options`, the API returns the whole collection as newline-delimited JSON (one row
+   * per line), which parses as JSON only when the collection holds at most one row, and responds
+   * `400` when the collection is too large to return whole. Page through larger collections
+   * with `options.limit` and `options.cursor`.
    *
    * @param collectionId The collection's numeric id.
-   * @returns The parsed JSON response body: an array of row objects.
+   * @param options Optional rows by key or page. See {@link CollectionContentOptions}.
+   * @returns The parsed JSON response body: `{ rows: [...], next_cursor? }` when `options` asks
+   *   for keys or a page.
    * @throws {MissingParamError} If `collectionId` is empty.
    */
-  getCollectionContent(collectionId: string | number) {
+  getCollectionContent(collectionId: string | number, options: CollectionContentOptions = {}) {
     if (isEmpty(collectionId)) {
       throw new MissingParamError('collectionId');
     }
 
-    return this.request.get(`${this.apiRoot}/collections/${encodeURIComponent(collectionId)}/content`);
+    // Each key is its own `keys` parameter: the API splits a lone `keys`
+    // value on commas but reads repeated ones whole.
+    const params = (options.keys ?? []).filter((key) => key !== '').map((key) => `keys=${encodeURIComponent(key)}`);
+    const page = buildQueryString({ cursor: options.cursor, limit: options.limit });
+
+    if (page) {
+      params.push(page.slice(1));
+    }
+
+    const query = params.length > 0 ? `?${params.join('&')}` : '';
+
+    return this.request.get(`${this.apiRoot}/collections/${encodeURIComponent(collectionId)}/content${query}`);
   }
 
   /**
@@ -3614,6 +3665,91 @@ export class APIClient {
       `${this.apiRoot}/collections/${encodeURIComponent(collectionId)}/content`,
       content as unknown as Record<string, any>,
     );
+  }
+
+  /**
+   * Get a collection's write: whether it is queued, applied, replaced or failed, and what
+   * failed. The API responds `404` when it has no write with this id for the collection.
+   *
+   * @param collectionId The collection's numeric id.
+   * @param writeId The write `id` the API returned when the write was submitted.
+   * @returns The parsed JSON response body (`{ write: {...} }`).
+   * @throws {MissingParamError} If `collectionId` or `writeId` is empty.
+   */
+  getCollectionWrite(collectionId: string | number, writeId: string) {
+    if (isEmpty(collectionId)) {
+      throw new MissingParamError('collectionId');
+    }
+
+    if (isEmpty(writeId)) {
+      throw new MissingParamError('writeId');
+    }
+
+    return this.request.get(
+      `${this.apiRoot}/collections/${encodeURIComponent(collectionId)}/writes/${encodeURIComponent(writeId)}`,
+    );
+  }
+
+  /**
+   * Get a collection's sync: its source, prefix and schedule, its `state` (`active`, or `failed`
+   * when the last check stopped at a file it couldn't load), the last file loaded and the last
+   * error. The API responds `404` when the collection has no sync.
+   *
+   * @param collectionId The collection's numeric id.
+   * @returns The parsed JSON response body (`{ sync: {...} }`).
+   * @throws {MissingParamError} If `collectionId` is empty.
+   */
+  getCollectionSync(collectionId: string | number) {
+    if (isEmpty(collectionId)) {
+      throw new MissingParamError('collectionId');
+    }
+
+    return this.request.get(`${this.apiRoot}/collections/${encodeURIComponent(collectionId)}/sync`);
+  }
+
+  /**
+   * List the rows of a collection's synced files that the API couldn't load, sorted by file and
+   * then by row. The API responds `404` when the collection has no sync.
+   *
+   * @param collectionId The collection's numeric id.
+   * @param options Optional pagination. See {@link CollectionSyncRejectsOptions}.
+   * @returns The parsed JSON response body (`{ rejects: [...], next_cursor? }`; `next_cursor` is
+   *   the `cursor` for the next page, absent on the last page).
+   * @throws {MissingParamError} If `collectionId` is empty.
+   */
+  getCollectionSyncRejects(collectionId: string | number, options: CollectionSyncRejectsOptions = {}) {
+    if (isEmpty(collectionId)) {
+      throw new MissingParamError('collectionId');
+    }
+
+    const query = buildQueryString({ cursor: options.cursor, limit: options.limit });
+
+    return this.request.get(`${this.apiRoot}/collections/${encodeURIComponent(collectionId)}/sync/rejects${query}`);
+  }
+
+  /**
+   * List the cloud storage buckets connected to your workspace as collection sources. The API
+   * never returns a source's credentials.
+   *
+   * @returns The parsed JSON response body (`{ sources: [...] }`).
+   */
+  listCollectionSources() {
+    return this.request.get(`${this.apiRoot}/collections/sources`);
+  }
+
+  /**
+   * Get a collection source, without its credentials.
+   *
+   * @param sourceId The source's id.
+   * @returns The parsed JSON response body (`{ source: {...} }`).
+   * @throws {MissingParamError} If `sourceId` is empty.
+   */
+  getCollectionSource(sourceId: string) {
+    if (isEmpty(sourceId)) {
+      throw new MissingParamError('sourceId');
+    }
+
+    return this.request.get(`${this.apiRoot}/collections/sources/${encodeURIComponent(sourceId)}`);
   }
 
   /**

@@ -2301,6 +2301,55 @@ test('#updateCollectionContent: puts the raw row array and validates', (t) => {
   t.true(put.calledWith(`${API}/collections/9/content`, rows));
 });
 
+test('#getCollectionContent: reads rows by key or a page with options', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.getCollectionContent(9, {});
+  t.true(get.calledWith(`${API}/collections/9/content`));
+  t.context.client.getCollectionContent(9, { keys: ['A-100', 'B,200', ''] });
+  t.true(get.calledWith(`${API}/collections/9/content?keys=A-100&keys=B%2C200`));
+  t.context.client.getCollectionContent(9, { cursor: 'c1', limit: 50 });
+  t.true(get.calledWith(`${API}/collections/9/content?cursor=c1&limit=50`));
+  t.context.client.getCollectionContent(9, { keys: ['A-100'], limit: 50 });
+  t.true(get.calledWith(`${API}/collections/9/content?keys=A-100&limit=50`));
+});
+
+test('#getCollectionWrite: gets a write by id and validates', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.throws(() => t.context.client.getCollectionWrite('', 'w1'), { message: 'collectionId is required' });
+  t.throws(() => t.context.client.getCollectionWrite(9, ''), { message: 'writeId is required' });
+  t.context.client.getCollectionWrite(9, '01JD8X4Q6R2W7N3K5M9P1T0VZC');
+  t.true(get.calledWith(`${API}/collections/9/writes/01JD8X4Q6R2W7N3K5M9P1T0VZC`));
+});
+
+test('#getCollectionSync: gets the sync and validates', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.throws(() => t.context.client.getCollectionSync(''), { message: 'collectionId is required' });
+  t.context.client.getCollectionSync(9);
+  t.true(get.calledWith(`${API}/collections/9/sync`));
+});
+
+test('#getCollectionSyncRejects: paginates with cursor and validates', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.throws(() => t.context.client.getCollectionSyncRejects(''), { message: 'collectionId is required' });
+  t.context.client.getCollectionSyncRejects(9);
+  t.true(get.calledWith(`${API}/collections/9/sync/rejects`));
+  t.context.client.getCollectionSyncRejects(9, { cursor: 'c1', limit: 10 });
+  t.true(get.calledWith(`${API}/collections/9/sync/rejects?cursor=c1&limit=10`));
+});
+
+test('#listCollectionSources: gets the sources endpoint', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.listCollectionSources();
+  t.true(get.calledWith(`${API}/collections/sources`));
+});
+
+test('#getCollectionSource: gets a source by id and validates', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.throws(() => t.context.client.getCollectionSource(''), { message: 'sourceId is required' });
+  t.context.client.getCollectionSource('src_1');
+  t.true(get.calledWith(`${API}/collections/sources/src_1`));
+});
+
 // Deliverability: ESP suppressions
 
 test('#searchSuppression: gets the search endpoint and validates', (t) => {
