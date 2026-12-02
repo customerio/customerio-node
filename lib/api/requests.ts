@@ -269,8 +269,8 @@ export type SendSMSRequestOptionalOptions = Partial<{
   send_at: number;
   language: string;
   /**
-   * The phone number (E.164) or sender ID the SMS is sent from. It must be verified
-   * in your Twilio account. Overrides the message's sender.
+   * The phone number (E.164) the SMS is sent from, or Liquid that renders to one. It
+   * must be verified in your Twilio account. Overrides the message's sender.
    */
   from: string;
   /** Whether to track link clicks in this SMS. Defaults to the message's own setting. */
@@ -327,11 +327,6 @@ export type SendWhatsAppRequestRequiredOptions = {
 
 export type SendWhatsAppRequestOptionalOptions = Partial<{
   to: string;
-  /**
-   * The WhatsApp-approved sender (E.164 phone number or sender ID) the message is
-   * sent from. Overrides the message's sender.
-   */
-  from: string;
   tracked: boolean;
   disable_message_retention: boolean;
   send_to_unsubscribed: boolean;
@@ -345,7 +340,6 @@ export type SendWhatsAppRequestOptions = SendWhatsAppRequestRequiredOptions & Se
 
 const WHATSAPP_OPTIONAL_KEYS = [
   'to',
-  'from',
   'tracked',
   'disable_message_retention',
   'send_to_unsubscribed',
@@ -358,8 +352,9 @@ const WHATSAPP_OPTIONAL_KEYS = [
 /**
  * Builder for a transactional WhatsApp request. Pass an instance to {@link APIClient.sendWhatsApp}.
  *
- * `to` and `from` are phone numbers in E.164 format. Both are optional here only
- * when the referenced `transactional_message_id` already defines them.
+ * `to` is a phone number in E.164 format. It is optional here only when the
+ * referenced `transactional_message_id` already defines it. The message is sent
+ * from the sender set on the message itself.
  */
 export class SendWhatsAppRequest {
   message: WhatsAppMessage;

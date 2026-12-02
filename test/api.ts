@@ -921,7 +921,7 @@ test('#sendEmail: forwards auto_create', (t) => {
   });
   t.context.client.sendEmail(req);
   t.truthy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/email`, req.message));
-    t.true(req.message.auto_create);
+  t.true(req.message.auto_create);
 });
 
 test('#sendPush: forwards auto_create', (t) => {
@@ -933,7 +933,7 @@ test('#sendPush: forwards auto_create', (t) => {
   });
   t.context.client.sendPush(req);
   t.truthy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/push`, req.message));
-    t.true(req.message.auto_create);
+  t.true(req.message.auto_create);
 });
 
 test('#sendSMS: forwards from, tracked and auto_create', (t) => {
@@ -948,22 +948,9 @@ test('#sendSMS: forwards from, tracked and auto_create', (t) => {
   });
   t.context.client.sendSMS(req);
   t.truthy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/sms`, req.message));
-    t.is(req.message.from, '+15551234567');
+  t.is(req.message.from, '+15551234567');
   t.false(req.message.tracked);
   t.true(req.message.auto_create);
-});
-
-test('#sendWhatsApp: forwards from', (t) => {
-  sinon.stub(t.context.client.request, 'post');
-  let req = new SendWhatsAppRequest({
-    to: '+1234567890',
-    identifiers: { id: 'a1b2' },
-    transactional_message_id: 1,
-    from: '+15551234567',
-  });
-  t.context.client.sendWhatsApp(req);
-  t.truthy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/whatsapp`, req.message));
-    t.is(req.message.from, '+15551234567');
 });
 
 test('#sendInboxMessage: forwards to and auto_create', (t) => {
@@ -978,7 +965,7 @@ test('#sendInboxMessage: forwards to and auto_create', (t) => {
   t.truthy(
     (t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/inbox_message`, req.message),
   );
-    t.is(req.message.to, 'user_123');
+  t.is(req.message.to, 'user_123');
   t.true(req.message.auto_create);
 });
 
@@ -991,7 +978,7 @@ test('#sendInApp: forwards auto_create', (t) => {
   });
   t.context.client.sendInApp(req);
   t.truthy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/send/in_app`, req.message));
-    t.true(req.message.auto_create);
+  t.true(req.message.auto_create);
 });
 
 test('sendEmail: cross-copy branded object passes instanceof check', (t) => {
