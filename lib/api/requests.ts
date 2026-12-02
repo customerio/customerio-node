@@ -9,9 +9,16 @@ const SEND_IN_APP_BRAND = Symbol.for('customerio-node.SendInAppRequest');
 
 export type Identifiers = { id: string | number } | { email: string };
 
+/**
+ * Identifies the person by their `cio_id`, the immutable identifier Customer.io
+ * assigns when the person is added. Every transactional send request accepts it
+ * in `identifiers` alongside the {@link Identifiers} forms.
+ */
+export type CioIdIdentifier = { cio_id: string };
+
 export type SendEmailRequestRequiredOptions = {
   to: string;
-  identifiers: Identifiers;
+  identifiers: Identifiers | CioIdIdentifier;
 };
 
 export type SendEmailRequestOptionalOptions = Partial<{
@@ -165,7 +172,7 @@ export type SendPushCustomPayload = {
 };
 
 export type SendPushRequestRequiredOptions = {
-  identifiers: Identifiers;
+  identifiers: Identifiers | CioIdIdentifier;
   transactional_message_id: string | number;
 };
 
@@ -256,7 +263,7 @@ export class SendPushRequest {
 export type SMSMessage = Partial<SendSMSRequestOptions>;
 
 export type SendSMSRequestRequiredOptions = {
-  identifiers: Identifiers;
+  identifiers: Identifiers | CioIdIdentifier;
   transactional_message_id: string | number;
 };
 
@@ -321,7 +328,7 @@ export class SendSMSRequest {
 export type WhatsAppMessage = Partial<SendWhatsAppRequestOptions>;
 
 export type SendWhatsAppRequestRequiredOptions = {
-  identifiers: Identifiers;
+  identifiers: Identifiers | CioIdIdentifier;
   transactional_message_id: string | number;
 };
 
@@ -376,7 +383,7 @@ export class SendWhatsAppRequest {
 export type InboxMessage = Partial<SendInboxMessageRequestOptions>;
 
 export type SendInboxMessageRequestRequiredOptions = {
-  identifiers: Identifiers;
+  identifiers: Identifiers | CioIdIdentifier;
   transactional_message_id: string | number;
 };
 
@@ -433,7 +440,7 @@ export class SendInboxMessageRequest {
 export type InAppMessage = Partial<SendInAppRequestOptions>;
 
 export type SendInAppRequestRequiredOptions = {
-  identifiers: Identifiers;
+  identifiers: Identifiers | CioIdIdentifier;
   transactional_message_id: string | number;
 };
 
