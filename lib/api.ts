@@ -524,16 +524,39 @@ export type CollectionInput = {
   data?: CollectionRow[];
   /** Source URL to import rows from (CSV/JSON/Google Sheet). Mutually exclusive with `data`. */
   url?: string;
+  /**
+   * The field that holds each row's unique key, like `sku`. A collection needs one to write,
+   * delete or read rows by key. Each row needs a unique, non-empty string or number in it.
+   */
+  key_field?: string;
+  /**
+   * A field that marks a row for deletion, like `deleted`. A row that sets it to `true` (or the
+   * text `true`, `1` or `yes`) is left out of the collection, and in a write or a synced file it
+   * deletes the row with its key. It can't be the same as `key_field`.
+   */
+  delete_field?: string;
 };
 
 /**
  * Fields for updating a collection via {@link APIClient.updateCollection}. Any subset may be
  * provided; `data` and `url` are mutually exclusive.
+ *
+ * `key_field` and `delete_field` sent without `data` or `url` change only those fields. When
+ * either changes, the API queues the change as a write and responds `202` with `{ collection,
+ * write }` (read the write with {@link APIClient.getCollectionWrite}); sent as they already are,
+ * it responds `200` and queues nothing.
  */
 export type CollectionUpdate = {
   name?: string;
   data?: CollectionRow[];
   url?: string;
+  /** The field that holds each row's unique key, like `sku`. An empty string removes it. */
+  key_field?: string;
+  /**
+   * A field that marks a row for deletion, like `deleted`; setting it deletes the rows it already
+   * marks. It can't be the same as `key_field`. An empty string removes it.
+   */
+  delete_field?: string;
 };
 
 /**
@@ -562,6 +585,68 @@ export type CollectionSyncRejectsOptions = {
   cursor?: string;
   /** Rejected rows per page, 1–1000. Defaults to 100. */
   limit?: number;
+};
+
+/**
+ * Credentials for a collection source. Which fields are needed depends on the source's
+ * `provider`. The API encrypts them and never returns them.
+ */
+export type CollectionSourceCredentials = {
+  /** `s3`: the access key id of an AWS user that can list and read the bucket. */
+  access_key_id?: string;
+  /** `s3`: the secret access key that goes with `access_key_id`. */
+  secret_access_key?: string;
+  /** `gcs`: the JSON key file Google issues for a service account, as a string. */
+  service_account_key?: string;
+  /**
+   * `azure`: a SAS URL for the container on `blob.core.windows.net` that grants read and list
+   * (`sp=rl`). The API takes the container from it, so an `azure` source sends no `bucket`.
+   */
+  sas_url?: string;
+};
+
+/** Definition for connecting a collection source via {@link APIClient.createCollectionSource}. */
+export type CollectionSourceInput = {
+  /** A name that helps you recognize the source (required). */
+  name: string;
+  /** The storage service the bucket is in. */
+  provider: 's3' | 'gcs' | 'azure';
+  /** The S3 or Cloud Storage bucket. An `azure` source takes its container from `credentials.sas_url`. */
+  bucket?: string;
+  /** A folder in the bucket. When set, only files under it are read, and a write's `path` is relative to it. */
+  prefix?: string;
+  /** The bucket's AWS region, like `us-east-1` (required for `s3`). */
+  region?: string;
+  /** The credentials that list and read the bucket. See {@link CollectionSourceCredentials}. */
+  credentials: CollectionSourceCredentials;
+};
+
+/** Definition for a collection's sync via {@link APIClient.setCollectionSync}. */
+export type CollectionSyncInput = {
+  /** The `id` of the source to read files from (required). */
+  source_id: string;
+  /**
+   * The folder to watch, relative to the source's own prefix, like `daily/`. Leave it out to
+   * watch every file the source can read.
+   */
+  prefix?: string;
+  /** How often the folder is checked for new or changed files, in hours, 1–24. Defaults to 1. */
+  poll_hours?: number;
+};
+
+/**
+ * A write to a collection via {@link APIClient.submitCollectionWrite}. Send the rows one way:
+ * inline `data`, a file at a `url`, or a file in a collection source with `source_id` and `path`.
+ */
+export type CollectionWriteInput = {
+  /** The rows to write. Each row holds the collection's key field. */
+  data?: CollectionRow[];
+  /** The `http` or `https` URL of a CSV or JSON file of rows, like a signed URL to your own storage. */
+  url?: string;
+  /** The `id` of the collection source that holds the file. Goes with `path`. */
+  source_id?: string;
+  /** The file's path, relative to the source's prefix, like `daily/products.csv`. Goes with `source_id`. */
+  path?: string;
 };
 
 /** An email-suppression category for the ESP (deliverability) endpoints. */
@@ -3745,6 +3830,34 @@ export class APIClient {
   }
 
   /**
+   * Write rows to a collection by key, without replacing the whole collection: a row whose key
+   * exists replaces it, a new key adds a row, and a row the collection's `delete_field` marks
+   * deletes the row with its key. The collection needs a key field. Send inline `data`, a file
+   * at a `url`, or a file in a source (`source_id` and `path`).
+   *
+   * The API queues the write and responds `202` with its `id` and `state`; read the result with
+   * {@link APIClient.getCollectionWrite}. It responds `422` when it can't queue the write (no key
+   * field, an invalid row in `data`, more than one way or none). A file's rows are checked when
+   * the write runs.
+   *
+   * @param collectionId The collection's numeric id.
+   * @param write The rows to write. See {@link CollectionWriteInput}.
+   * @returns The parsed JSON response body (`{ write: { id, state } }`).
+   * @throws {MissingParamError} If `collectionId` is empty or `write` is missing/not an object.
+   */
+  submitCollectionWrite(collectionId: string | number, write: CollectionWriteInput) {
+    if (isEmpty(collectionId)) {
+      throw new MissingParamError('collectionId');
+    }
+
+    if (write == null || typeof write !== 'object') {
+      throw new MissingParamError('write');
+    }
+
+    return this.request.post(`${this.apiRoot}/collections/${encodeURIComponent(collectionId)}/writes`, write);
+  }
+
+  /**
    * Get a collection's write: whether it is queued, applied, replaced or failed, and what
    * failed. The API responds `404` when it has no write with this id for the collection.
    *
@@ -3765,6 +3878,36 @@ export class APIClient {
     return this.request.get(
       `${this.apiRoot}/collections/${encodeURIComponent(collectionId)}/writes/${encodeURIComponent(writeId)}`,
     );
+  }
+
+  /**
+   * Make a collection sync a folder in a collection source: each new or changed file in it is
+   * loaded into the collection, its rows saved and deleted by key as a write does, so the
+   * collection needs a key field. A collection has one sync; sending it again replaces it.
+   * Changing only `poll_hours` keeps the sync's place, and a different source or `prefix` starts
+   * it over from the first file. The API responds `422` when the collection has no key field or
+   * the source doesn't exist.
+   *
+   * @param collectionId The collection's numeric id.
+   * @param sync The sync. `source_id` is required. See {@link CollectionSyncInput}.
+   * @returns The parsed JSON response body (`{ sync: {...} }`).
+   * @throws {MissingParamError} If `collectionId` is empty, `sync` is missing/not an object, or
+   *   `sync.source_id` is empty.
+   */
+  setCollectionSync(collectionId: string | number, sync: CollectionSyncInput) {
+    if (isEmpty(collectionId)) {
+      throw new MissingParamError('collectionId');
+    }
+
+    if (sync == null || typeof sync !== 'object') {
+      throw new MissingParamError('sync');
+    }
+
+    if (isEmpty(sync.source_id)) {
+      throw new MissingParamError('sync.source_id');
+    }
+
+    return this.request.put(`${this.apiRoot}/collections/${encodeURIComponent(collectionId)}/sync`, sync);
   }
 
   /**
@@ -3805,6 +3948,40 @@ export class APIClient {
   }
 
   /**
+   * Check a collection's sync folder for new or changed files now, instead of at the next
+   * scheduled check. The API responds `202` without waiting for the check, and starts none when
+   * one is already running; read the result with {@link APIClient.getCollectionSync}. It responds
+   * `404` when the collection has no sync.
+   *
+   * @param collectionId The collection's numeric id.
+   * @returns The parsed JSON response body (`{}`; the API responds `202`).
+   * @throws {MissingParamError} If `collectionId` is empty.
+   */
+  pollCollectionSync(collectionId: string | number) {
+    if (isEmpty(collectionId)) {
+      throw new MissingParamError('collectionId');
+    }
+
+    return this.request.post(`${this.apiRoot}/collections/${encodeURIComponent(collectionId)}/sync/poll`);
+  }
+
+  /**
+   * Stop a collection's sync and delete its rejected rows. The rows the sync already loaded stay
+   * in the collection. The API responds `404` when the collection has no sync.
+   *
+   * @param collectionId The collection's numeric id.
+   * @returns The parsed JSON response body (empty on success — the API returns 204).
+   * @throws {MissingParamError} If `collectionId` is empty.
+   */
+  deleteCollectionSync(collectionId: string | number) {
+    if (isEmpty(collectionId)) {
+      throw new MissingParamError('collectionId');
+    }
+
+    return this.request.destroy(`${this.apiRoot}/collections/${encodeURIComponent(collectionId)}/sync`);
+  }
+
+  /**
    * List the cloud storage buckets connected to your workspace as collection sources. The API
    * never returns a source's credentials.
    *
@@ -3812,6 +3989,30 @@ export class APIClient {
    */
   listCollectionSources() {
     return this.request.get(`${this.apiRoot}/collections/sources`);
+  }
+
+  /**
+   * Connect a bucket in Amazon S3, Google Cloud Storage or Azure Blob Storage as a collection
+   * source, to write files from it to a collection or sync a folder of it. The credentials need
+   * to list and read the bucket: before saving the source, the API lists it under `prefix` and
+   * reads the first file it finds, and responds `422` when it can't. The API encrypts the
+   * credentials and never returns them.
+   *
+   * @param source The source. `name`, `provider` and `credentials` are required; `bucket` for
+   *   `s3` and `gcs`, `region` for `s3`. See {@link CollectionSourceInput}.
+   * @returns The parsed JSON response body (`{ source: {...} }`, without its credentials).
+   * @throws {MissingParamError} If `source` is missing/not an object, or `source.name` is empty.
+   */
+  createCollectionSource(source: CollectionSourceInput) {
+    if (source == null || typeof source !== 'object') {
+      throw new MissingParamError('source');
+    }
+
+    if (isEmpty(source.name)) {
+      throw new MissingParamError('source.name');
+    }
+
+    return this.request.post(`${this.apiRoot}/collections/sources`, source);
   }
 
   /**
@@ -3827,6 +4028,40 @@ export class APIClient {
     }
 
     return this.request.get(`${this.apiRoot}/collections/sources/${encodeURIComponent(sourceId)}`);
+  }
+
+  /**
+   * Check that a collection source's credentials can still read its bucket, with the same check
+   * the API runs when the source is connected. The API responds `422` when they can't, saying
+   * whether it couldn't list the bucket or could list it but not read its files.
+   *
+   * @param sourceId The source's id.
+   * @returns The parsed JSON response body (`{ readable: true }`).
+   * @throws {MissingParamError} If `sourceId` is empty.
+   */
+  checkCollectionSource(sourceId: string) {
+    if (isEmpty(sourceId)) {
+      throw new MissingParamError('sourceId');
+    }
+
+    return this.request.post(`${this.apiRoot}/collections/sources/${encodeURIComponent(sourceId)}/check`);
+  }
+
+  /**
+   * Delete a collection source. Collections written from it keep their rows. A write queued
+   * before the delete fails with `source-refused`, and a sync that reads from the source stops
+   * with the state `failed`.
+   *
+   * @param sourceId The source's id.
+   * @returns The parsed JSON response body (empty on success — the API returns 204).
+   * @throws {MissingParamError} If `sourceId` is empty.
+   */
+  deleteCollectionSource(sourceId: string) {
+    if (isEmpty(sourceId)) {
+      throw new MissingParamError('sourceId');
+    }
+
+    return this.request.destroy(`${this.apiRoot}/collections/sources/${encodeURIComponent(sourceId)}`);
   }
 
   /**

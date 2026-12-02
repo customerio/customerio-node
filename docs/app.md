@@ -1873,6 +1873,8 @@ api.createCollection({
   - _name_: The collection's name (required)
   - _data_: An array of row objects (mutually exclusive with `url`)
   - _url_: A source URL to import rows from — CSV/JSON/Google Sheet (mutually exclusive with `data`)
+  - _key_field_: The field that holds each row's unique key, like `sku` (optional). Writes, syncs and reads by key need one.
+  - _delete_field_: A field that marks a row for deletion, like `deleted` (optional). Rows that set it to `true` are left out, and in a write or a synced file they delete the row with their key. It can't be the same as `key_field`.
 
 ### api.getCollection(collectionId)
 
@@ -1892,12 +1894,15 @@ Update a collection. Any subset of fields may be provided; `data` and `url` are 
 
 ```javascript
 api.updateCollection(9, { name: "Renamed" });
+api.updateCollection(9, { key_field: "sku", delete_field: "deleted" });
 ```
+
+Send `key_field` or `delete_field` without `data` or `url` to change only those fields, and an empty string to remove one. When either changes, the API queues the change as a write and responds `202` with `{ collection, write }`; read the write with `getCollectionWrite`.
 
 #### Options
 
 - **collectionId**: The collection's numeric id (required)
-- **updates**: Object with any of `name`, `data`, `url`
+- **updates**: Object with any of `name`, `data`, `url`, `key_field`, `delete_field`
 
 ### api.deleteCollection(collectionId)
 
@@ -1947,6 +1952,28 @@ api.updateCollectionContent(9, [
 - **collectionId**: The collection's numeric id (required)
 - **content**: An array of row objects (required)
 
+### api.submitCollectionWrite(collectionId, write)
+
+Add, update or delete rows by key, without replacing the whole collection. The collection needs a key field. A row whose key exists replaces it, a new key adds a row, and a row that sets the collection's `delete_field` to `true` deletes the row with its key. The API queues the write and responds `202` with its `id`; read the result with `getCollectionWrite`.
+
+```javascript
+api.submitCollectionWrite(9, {
+  data: [
+    { sku: "A-100", price: 21 },
+    { sku: "A-101", deleted: true },
+  ],
+});
+api.submitCollectionWrite(9, { source_id: "src_1", path: "daily/products.csv" });
+```
+
+#### Options
+
+- **collectionId**: The collection's numeric id (required)
+- **write**: One of (required)
+  - _data_: An array of row objects
+  - _url_: The `http` or `https` URL of a CSV or JSON file of rows
+  - _source_id_ and _path_: A file in a collection source, its path relative to the source's prefix
+
 ### api.getCollectionWrite(collectionId, writeId)
 
 Get the result of a write submitted to a collection: whether it is queued, applied, replaced or failed, and what failed. The API responds `404` when it has no write with this id for the collection.
@@ -1959,6 +1986,22 @@ api.getCollectionWrite(9, "01JD8X4Q6R2W7N3K5M9P1T0VZC");
 
 - **collectionId**: The collection's numeric id (required)
 - **writeId**: The write `id` returned when the write was submitted (required)
+
+### api.setCollectionSync(collectionId, sync)
+
+Sync a collection from a folder in a collection source: each new or changed file is loaded into the collection, its rows saved and deleted by key, so the collection needs a key field. A collection has one sync; send it again to change it. Changing only `poll_hours` keeps the sync's place, and a different source or `prefix` starts over from the first file.
+
+```javascript
+api.setCollectionSync(9, { source_id: "src_1", prefix: "daily/", poll_hours: 6 });
+```
+
+#### Options
+
+- **collectionId**: The collection's numeric id (required)
+- **sync**: Object
+  - _source_id_: The source to read files from (required)
+  - _prefix_: The folder to watch, relative to the source's prefix (optional; the whole source when left out)
+  - _poll_hours_: How often the folder is checked, in hours, 1–24 (optional, default 1)
 
 ### api.getCollectionSync(collectionId)
 
@@ -1985,6 +2028,30 @@ api.getCollectionSyncRejects(9, { limit: 100 });
 - **collectionId**: The collection's numeric id (required)
 - **options**: Object (optional) — `cursor`, `limit` (1–1000, default 100)
 
+### api.pollCollectionSync(collectionId)
+
+Check a collection's sync folder for new or changed files now, instead of at the next scheduled check. The API responds `202` without waiting, and starts no check when one is already running; read the result with `getCollectionSync`.
+
+```javascript
+api.pollCollectionSync(9);
+```
+
+#### Options
+
+- **collectionId**: The collection's numeric id (required)
+
+### api.deleteCollectionSync(collectionId)
+
+Stop a collection's sync and delete its rejected rows. Rows the sync already loaded stay in the collection. Returns no content on success.
+
+```javascript
+api.deleteCollectionSync(9);
+```
+
+#### Options
+
+- **collectionId**: The collection's numeric id (required)
+
 ### api.listCollectionSources()
 
 List the cloud storage buckets connected to your workspace as collection sources. A source's credentials are never returned.
@@ -1993,12 +2060,61 @@ List the cloud storage buckets connected to your workspace as collection sources
 api.listCollectionSources();
 ```
 
+### api.createCollectionSource(source)
+
+Connect a bucket in Amazon S3, Google Cloud Storage or Azure Blob Storage as a collection source. The credentials need to list and read the bucket: the API lists it under `prefix` and reads the first file it finds before saving the source, and responds `422` when it can't. Credentials are never returned.
+
+```javascript
+api.createCollectionSource({
+  name: "exports",
+  provider: "s3",
+  bucket: "acme-exports",
+  prefix: "imports",
+  region: "us-east-1",
+  credentials: { access_key_id: "AKIA...", secret_access_key: "..." },
+});
+```
+
+#### Options
+
+- **source**: The source definition
+  - _name_: A name for the source (required)
+  - _provider_: `s3`, `gcs` or `azure` (required)
+  - _bucket_: The bucket (required for `s3` and `gcs`; an `azure` source takes its container from `sas_url`)
+  - _prefix_: A folder in the bucket to read files under (optional)
+  - _region_: The bucket's AWS region (required for `s3`)
+  - _credentials_: `access_key_id` and `secret_access_key` for `s3`, `service_account_key` (the key file's JSON, as a string) for `gcs`, or `sas_url` (a container SAS URL granting `sp=rl`) for `azure` (required)
+
 ### api.getCollectionSource(sourceId)
 
 Get a collection source, without its credentials.
 
 ```javascript
 api.getCollectionSource("src_1");
+```
+
+#### Options
+
+- **sourceId**: The source's id (required)
+
+### api.checkCollectionSource(sourceId)
+
+Check that a source's credentials can still read its bucket, with the same check as when it was connected. Returns `{ readable: true }`, or the API responds `422`.
+
+```javascript
+api.checkCollectionSource("src_1");
+```
+
+#### Options
+
+- **sourceId**: The source's id (required)
+
+### api.deleteCollectionSource(sourceId)
+
+Delete a collection source. Collections written from it keep their rows; a write queued before the delete fails, and a sync that reads from it stops with the state `failed`. Returns no content on success.
+
+```javascript
+api.deleteCollectionSource("src_1");
 ```
 
 #### Options
