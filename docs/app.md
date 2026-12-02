@@ -115,7 +115,7 @@ api
   .catch((err) => console.log(err.statusCode, err.message));
 ```
 
-### api.triggerBroadcast(campaign_id, data, recipients)
+### api.triggerBroadcast(campaign_id, data, recipients, options)
 
 Trigger an email broadcast using the broadcast ID. You can also optionally pass along custom data that will be merged with the liquid template, and additional conditions to filter recipients.
 
@@ -138,11 +138,31 @@ api.triggerBroadcast(1); // broadcast's configured recipients
 api.triggerBroadcast(1, undefined, { emails: ["example@emails.com"], email_ignore_missing: true });
 ```
 
+Pass `options` to schedule the send, expire messages that haven't gone out in time, or let people in at a fixed rate. They work with every recipient form, and leaving `options` out sends the same request as before.
+
+```javascript
+api.triggerBroadcast(
+  1,
+  { name: "foo" },
+  { segment: { id: 7 } },
+  {
+    scheduled_at: 1796128200, // Unix seconds; omit or 0 to send right away
+    expires_after: 3600, // discard messages still unsent an hour after the send starts
+    rate_limit: { rate: 1000, period: "hour" },
+  },
+);
+```
+
+- `scheduled_at`: Unix timestamp in seconds. The API refuses one more than 5 minutes in the past. `ids`, `emails`, `per_user_data` and `data_file_url` fix the audience when you make the request; a segment `recipients` filter is evaluated when the send fires. Cancel a scheduled trigger with `api.cancelBroadcastTrigger` before it fires.
+- `expires_after`: seconds after the send starts (`scheduled_at`, or when the API receives the request) past which unsent messages are discarded instead of delivered late, up to 2592000 (30 days). Omit or `0` for no expiry, or for 30 days when `rate_limit` is set.
+- `rate_limit`: `{ rate, period, spread }`. `rate` is the most people who enter per `period` (`"minute"`, `"hour"` or `"day"`), from 1 to 10000000. `spread` defaults to `true` (an even pace across the period); `false` lets the whole `rate` in at the start of each period. For a broadcast with one message this is the send rate; later messages in a longer workflow can go out faster.
+
 #### Options
 
 - **id**: String or number (required)
 - **data**: Object (optional)
 - **recipients**: Object (optional)
+- **options**: Object (optional): `scheduled_at`, `expires_after`, `rate_limit`
 
 ### api.getCustomersByEmail(email)
 

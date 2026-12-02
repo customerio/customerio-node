@@ -727,6 +727,55 @@ type APIDefaults = RequestDefaults & { region: Region; url?: string; retry?: Par
 
 type Recipients = Record<string, unknown>;
 
+/**
+ * How fast people enter a broadcast, for {@link BroadcastTriggerOptions.rate_limit}. The API
+ * refuses any other key.
+ */
+export type BroadcastRateLimit = {
+  /** The most people who enter the broadcast in each `period`, from 1 to 10000000. */
+  rate: number;
+  /** The length of each period. */
+  period: 'minute' | 'hour' | 'day';
+  /**
+   * `true` (the API's default) lets people in at an even pace across the period, in steps of a
+   * minute or more; `false` lets the whole `rate` in at the start of each period.
+   */
+  spread?: boolean;
+};
+
+/**
+ * Optional trigger fields for {@link APIClient.triggerBroadcast}: when to send, when unsent
+ * messages expire, and how fast people enter. They're sent at the top level of the trigger
+ * request, next to `data` and the recipient fields, and work with every recipient form.
+ */
+export type BroadcastTriggerOptions = {
+  /**
+   * Unix timestamp in seconds to send at. Omit it or pass `0` to send right away. The API refuses
+   * a timestamp more than 5 minutes in the past, or one in milliseconds. `ids`, `emails`,
+   * `per_user_data` and `data_file_url` fix the audience when you make the request; a segment
+   * `recipients` filter is evaluated when the send fires. A scheduled trigger can be cancelled
+   * with {@link APIClient.cancelBroadcastTrigger} until it fires.
+   */
+  scheduled_at?: number;
+  /**
+   * Seconds after the send starts past which messages that haven't gone out yet are discarded
+   * instead of delivered late, up to 2592000 (30 days). Omit it or pass `0` for no expiry, or for
+   * 30 days when `rate_limit` is set. The window starts at `scheduled_at` when the send is
+   * scheduled, otherwise when the API receives the request. Messages already handed to a
+   * delivery provider are not recalled.
+   */
+  expires_after?: number;
+  /**
+   * Lets people enter the broadcast at a fixed rate instead of all at once. For a broadcast with
+   * one message this is the send rate; later messages in a longer workflow follow its steps and
+   * can go out faster. The audience is fixed on the first run, and without `expires_after` the
+   * send expires after 30 days. See {@link BroadcastRateLimit}.
+   */
+  rate_limit?: BroadcastRateLimit;
+};
+
+const BROADCAST_TRIGGER_OPTION_FIELDS = ['scheduled_at', 'expires_after', 'rate_limit'] as const;
+
 type BroadcastsAllowedRecipientFieldsKeys = keyof typeof BROADCASTS_ALLOWED_RECIPIENT_FIELDS;
 
 /**
@@ -958,12 +1007,24 @@ export class APIClient {
    * Passing the recipient selector as the second argument would send it as
    * liquid `data` and trigger the broadcast's configured recipients instead.
    *
+   * `options` adds the trigger fields that aren't about recipients: a send time, an expiry and a
+   * rate limit (see {@link BroadcastTriggerOptions}). They're sent next to whichever recipient
+   * form you use; leaving `options` out sends the same request as before. To set them without
+   * `data` or `recipients`, pass `undefined` for those, e.g.
+   * `triggerBroadcast(1, undefined, undefined, { scheduled_at: 1796128200 })`.
+   *
    * @param broadcastId The broadcast (campaign) id.
    * @param data Liquid `data` payload made available to the broadcast template.
    * @param recipients Recipient selector. See above.
+   * @param options Optional send time, expiry and rate limit. See {@link BroadcastTriggerOptions}.
    * @returns The parsed JSON response body.
    */
-  triggerBroadcast(broadcastId: string | number, data?: RequestData, recipients?: Recipients) {
+  triggerBroadcast(
+    broadcastId: string | number,
+    data?: RequestData,
+    recipients?: Recipients,
+    options?: BroadcastTriggerOptions,
+  ) {
     let payload: Record<string, unknown> = {};
 
     if (data != null && Object.keys(data).length > 0) {
@@ -980,6 +1041,14 @@ export class APIClient {
       } else {
         payload.recipients = recipients;
       }
+    }
+
+    if (options != null) {
+      BROADCAST_TRIGGER_OPTION_FIELDS.forEach((field) => {
+        if (options[field] != null) {
+          payload[field] = options[field];
+        }
+      });
     }
 
     return this.request.post(`${this.apiRoot}/campaigns/${encodeURIComponent(broadcastId)}/triggers`, payload);
