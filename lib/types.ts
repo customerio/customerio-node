@@ -52,6 +52,41 @@ export type AudienceFilter =
 export type Filter = AudienceFilter;
 
 /**
+ * A leaf condition matching people by their devices: a person matches when any of their devices
+ * meets it. `{ field: 'id', operator: FilterOperator.Exists }` matches people who have a device.
+ * Only used in {@link BroadcastTriggerFilter}.
+ */
+export type DeviceAttributeCondition = {
+  device_attribute: {
+    /** The device attribute to check. `id` matches people who have a device. */
+    field: string;
+    /**
+     * `exists` matches a device that has the attribute; `eq` matches a device whose attribute
+     * equals `value`.
+     */
+    operator: FilterOperator;
+    /** The value to match. Include it with `eq`. */
+    value?: string;
+    /** `true` matches people who don't have a device meeting the condition. */
+    inverse?: boolean;
+  };
+};
+
+/**
+ * The filter that narrows a broadcast trigger's audience, for
+ * {@link BroadcastTriggerOptions.filter}. Compose `segment`, `attribute` and `device_attribute`
+ * leaf conditions with `and` / `or` / `not` (each may nest arbitrarily): {@link AudienceFilter}
+ * plus a {@link DeviceAttributeCondition} leaf.
+ */
+export type BroadcastTriggerFilter =
+  | SegmentCondition
+  | AttributeCondition
+  | DeviceAttributeCondition
+  | { and: BroadcastTriggerFilter[] }
+  | { or: BroadcastTriggerFilter[] }
+  | { not: BroadcastTriggerFilter };
+
+/**
  * A leaf condition matching objects whose attribute satisfies an operator/value.
  * `type_id` (the object type) is required by the API.
  */

@@ -10,7 +10,7 @@ import {
   SendInAppRequest,
 } from './api/requests';
 import { isEmpty, isIdentifierType, isObjectIdType, buildQueryString, MissingParamError } from './utils';
-import type { Filter, ObjectFilter } from './types';
+import type { BroadcastTriggerFilter, Filter, ObjectFilter } from './types';
 import { IdentifierType } from './types';
 
 /** Which identifier kind the values in an object endpoint refer to. */
@@ -830,8 +830,9 @@ export type BroadcastRateLimit = {
 
 /**
  * Optional trigger fields for {@link APIClient.triggerBroadcast}: when to send, when unsent
- * messages expire, and how fast people enter. They're sent at the top level of the trigger
- * request, next to `data` and the recipient fields, and work with every recipient form.
+ * messages expire, how fast people enter, and a filter that narrows the recipients. They're sent
+ * at the top level of the trigger request, next to `data` and the recipient fields. All but
+ * `filter` work with every recipient form, the broadcast's saved recipients included.
  */
 export type BroadcastTriggerOptions = {
   /**
@@ -857,9 +858,19 @@ export type BroadcastTriggerOptions = {
    * send expires after 30 days. See {@link BroadcastRateLimit}.
    */
   rate_limit?: BroadcastRateLimit;
+  /**
+   * Narrows the audience to the people who also match this filter, e.g. only the listed people
+   * who have a device (`{ device_attribute: { field: 'id', operator: FilterOperator.Exists } }`).
+   * It needs an audience to narrow: a segment `recipients` filter or a non-empty `ids`, `emails`,
+   * `per_user_data` or `data_file_url`. The API refuses it with none (the broadcast's saved
+   * recipients can't be narrowed) and refuses an empty filter. It is checked when the send fires,
+   * and every listed identifier is still looked up first, so it doesn't raise the list limits.
+   * See {@link BroadcastTriggerFilter}.
+   */
+  filter?: BroadcastTriggerFilter;
 };
 
-const BROADCAST_TRIGGER_OPTION_FIELDS = ['scheduled_at', 'expires_after', 'rate_limit'] as const;
+const BROADCAST_TRIGGER_OPTION_FIELDS = ['scheduled_at', 'expires_after', 'rate_limit', 'filter'] as const;
 
 type BroadcastsAllowedRecipientFieldsKeys = keyof typeof BROADCASTS_ALLOWED_RECIPIENT_FIELDS;
 
@@ -1092,16 +1103,17 @@ export class APIClient {
    * Passing the recipient selector as the second argument would send it as
    * liquid `data` and trigger the broadcast's configured recipients instead.
    *
-   * `options` adds the trigger fields that aren't about recipients: a send time, an expiry and a
-   * rate limit (see {@link BroadcastTriggerOptions}). They're sent next to whichever recipient
-   * form you use; leaving `options` out sends the same request as before. To set them without
-   * `data` or `recipients`, pass `undefined` for those, e.g.
+   * `options` adds the trigger fields that aren't recipient selectors: a send time, an expiry, a
+   * rate limit and a `filter` that narrows the recipients (see {@link BroadcastTriggerOptions}).
+   * They're sent next to whichever recipient form you use; leaving `options` out sends the same
+   * request as before. To set them without `data` or `recipients`, pass `undefined` for those, e.g.
    * `triggerBroadcast(1, undefined, undefined, { scheduled_at: 1796128200 })`.
    *
    * @param broadcastId The broadcast (campaign) id.
    * @param data Liquid `data` payload made available to the broadcast template.
    * @param recipients Recipient selector. See above.
-   * @param options Optional send time, expiry and rate limit. See {@link BroadcastTriggerOptions}.
+   * @param options Optional send time, expiry, rate limit and recipient filter. See
+   *   {@link BroadcastTriggerOptions}.
    * @returns The parsed JSON response body.
    */
   triggerBroadcast(

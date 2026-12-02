@@ -14,7 +14,7 @@ import {
   SendInAppRequest,
 } from '../lib/api';
 import { RegionUS, RegionEU } from '../lib/regions';
-import type { Filter, ObjectFilter } from '../lib/types';
+import type { BroadcastTriggerFilter, Filter, ObjectFilter } from '../lib/types';
 import { IdentifierType, FilterOperator } from '../lib/types';
 
 type TestContext = { client: APIClient };
@@ -500,6 +500,54 @@ test('#triggerBroadcast combines trigger options with each recipient form', (t) 
   });
   t.context.client.triggerBroadcast(1, { type: 'data' }, undefined, options);
   t.deepEqual(post.lastCall.args, [url, { data: { type: 'data' }, ...options }]);
+});
+
+test('#triggerBroadcast sends a trigger filter at the top level', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const url = `${RegionUS.apiUrl}/campaigns/1/triggers`;
+  const hasDevice: BroadcastTriggerFilter = { device_attribute: { field: 'id', operator: FilterOperator.Exists } };
+  t.context.client.triggerBroadcast(1, undefined, { ids: [1, 2] }, { filter: hasDevice });
+  t.deepEqual(post.lastCall.args, [url, { ids: [1, 2], filter: hasDevice }]);
+
+  const nested: BroadcastTriggerFilter = {
+    and: [
+      { attribute: { field: 'plan', operator: FilterOperator.Eq, value: 'premium' } },
+      {
+        or: [
+          { device_attribute: { field: 'platform', operator: FilterOperator.Eq, value: 'ios' } },
+          { device_attribute: { field: 'id', operator: FilterOperator.Exists, inverse: true } },
+        ],
+      },
+      { not: { segment: { id: 3 } } },
+    ],
+  };
+  const options = { scheduled_at: 1796128200, filter: nested };
+  t.context.client.triggerBroadcast(1, { type: 'data' }, { segment: { id: 7 } }, options);
+  t.deepEqual(post.lastCall.args, [url, { data: { type: 'data' }, recipients: { segment: { id: 7 } }, ...options }]);
+  t.context.client.triggerBroadcast(1, undefined, { emails: ['test@email.com'], email_ignore_missing: true }, options);
+  t.deepEqual(post.lastCall.args, [url, { emails: ['test@email.com'], email_ignore_missing: true, ...options }]);
+});
+
+test('#triggerBroadcast sends the same bytes without a trigger filter', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const per_user_data = [{ id: 1, data: { very: 'important' } }];
+  const calls: [Record<string, unknown> | undefined, Record<string, unknown> | undefined, string][] = [
+    [undefined, undefined, '{}'],
+    [{ type: 'data' }, { segment: { id: 7 } }, '{"data":{"type":"data"},"recipients":{"segment":{"id":7}}}'],
+    [
+      { type: 'data' },
+      { ids: [1], id_ignore_missing: true },
+      '{"data":{"type":"data"},"ids":[1],"id_ignore_missing":true}',
+    ],
+    [undefined, { per_user_data }, '{"per_user_data":[{"id":1,"data":{"very":"important"}}]}'],
+    [undefined, { data_file_url: 'https://my.s3.bucket.com' }, '{"data_file_url":"https://my.s3.bucket.com"}'],
+  ];
+  calls.forEach(([data, recipients, body]) => {
+    t.context.client.triggerBroadcast(1, data, recipients);
+    t.is(JSON.stringify(post.lastCall.args[1]), body);
+    t.context.client.triggerBroadcast(1, data, recipients, { filter: undefined });
+    t.is(JSON.stringify(post.lastCall.args[1]), body);
+  });
 });
 
 test('#listExports: success', (t) => {

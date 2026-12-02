@@ -138,7 +138,7 @@ api.triggerBroadcast(1); // broadcast's configured recipients
 api.triggerBroadcast(1, undefined, { emails: ["example@emails.com"], email_ignore_missing: true });
 ```
 
-Pass `options` to schedule the send, expire messages that haven't gone out in time, or let people in at a fixed rate. They work with every recipient form, and leaving `options` out sends the same request as before.
+Pass `options` to schedule the send, expire messages that haven't gone out in time, let people in at a fixed rate, or narrow the recipients with a `filter`. All but `filter` work with every recipient form, and leaving `options` out sends the same request as before.
 
 ```javascript
 api.triggerBroadcast(
@@ -156,13 +156,24 @@ api.triggerBroadcast(
 - `scheduled_at`: Unix timestamp in seconds. The API refuses one more than 5 minutes in the past. `ids`, `emails`, `per_user_data` and `data_file_url` fix the audience when you make the request; a segment `recipients` filter is evaluated when the send fires. Cancel a scheduled trigger with `api.cancelBroadcastTrigger` before it fires.
 - `expires_after`: seconds after the send starts (`scheduled_at`, or when the API receives the request) past which unsent messages are discarded instead of delivered late, up to 2592000 (30 days). Omit or `0` for no expiry, or for 30 days when `rate_limit` is set.
 - `rate_limit`: `{ rate, period, spread }`. `rate` is the most people who enter per `period` (`"minute"`, `"hour"` or `"day"`), from 1 to 10000000. `spread` defaults to `true` (an even pace across the period); `false` lets the whole `rate` in at the start of each period. For a broadcast with one message this is the send rate; later messages in a longer workflow can go out faster.
+- `filter`: narrows the recipients to the people who also match it. Combine `segment`, `attribute` and `device_attribute` conditions with `and`, `or` and `not`. A `device_attribute` condition matches a person when any of their devices meets it (`field`, `operator` `"eq"` or `"exists"`, `value` with `"eq"`, optional `inverse`); `{ field: "id", operator: "exists" }` means "has a device". It needs a segment `recipients` filter or a non-empty `ids`, `emails`, `per_user_data` or `data_file_url` list to narrow: the API refuses it without one, since the broadcast's configured recipients can't be narrowed. It is checked when the send fires.
+
+```javascript
+// Send to these people, but only the ones with a device.
+api.triggerBroadcast(
+  1,
+  undefined,
+  { ids: ["1", "2"] },
+  { filter: { device_attribute: { field: "id", operator: "exists" } } },
+);
+```
 
 #### Options
 
 - **id**: String or number (required)
 - **data**: Object (optional)
 - **recipients**: Object (optional)
-- **options**: Object (optional): `scheduled_at`, `expires_after`, `rate_limit`
+- **options**: Object (optional): `scheduled_at`, `expires_after`, `rate_limit`, `filter`
 
 ### api.getCustomersByEmail(email)
 
