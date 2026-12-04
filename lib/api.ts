@@ -1491,6 +1491,30 @@ export class APIClient {
   }
 
   /**
+   * Get a single content variant (translation) of a transactional message by its id.
+   * To look a translation up by language instead, use
+   * {@link APIClient.getTransactionalMessageLanguage}.
+   *
+   * @param transactionalId The transactional message's numeric id.
+   * @param contentId The content variant's numeric id.
+   * @returns The parsed JSON response body (`{ content: {...} }`).
+   * @throws {MissingParamError} If `transactionalId` or `contentId` is empty.
+   */
+  getTransactionalMessageContent(transactionalId: string | number, contentId: string | number) {
+    if (isEmpty(transactionalId)) {
+      throw new MissingParamError('transactionalId');
+    }
+
+    if (isEmpty(contentId)) {
+      throw new MissingParamError('contentId');
+    }
+
+    return this.request.get(
+      `${this.apiRoot}/transactional/${encodeURIComponent(transactionalId)}/contents/${encodeURIComponent(contentId)}`,
+    );
+  }
+
+  /**
    * Get a single-language translation of a transactional message.
    *
    * @param transactionalId The transactional message's numeric id.
