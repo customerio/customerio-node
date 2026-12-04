@@ -424,6 +424,84 @@ test('#triggerBroadcast omits empty data and recipients objects', (t) => {
   t.truthy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/campaigns/1/triggers`, {}));
 });
 
+test('#triggerBroadcast sends each trigger option at the top level', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const url = `${RegionUS.apiUrl}/campaigns/1/triggers`;
+  t.context.client.triggerBroadcast(1, undefined, undefined, { scheduled_at: 1796128200 });
+  t.deepEqual(post.lastCall.args, [url, { scheduled_at: 1796128200 }]);
+  t.context.client.triggerBroadcast(1, undefined, undefined, { expires_after: 3600 });
+  t.deepEqual(post.lastCall.args, [url, { expires_after: 3600 }]);
+  t.context.client.triggerBroadcast(1, undefined, undefined, { rate_limit: { rate: 1000, period: 'hour' } });
+  t.deepEqual(post.lastCall.args, [url, { rate_limit: { rate: 1000, period: 'hour' } }]);
+  t.context.client.triggerBroadcast(1, undefined, undefined, {
+    scheduled_at: 0,
+    expires_after: 0,
+    rate_limit: { rate: 50, period: 'minute', spread: false },
+  });
+  t.deepEqual(post.lastCall.args, [
+    url,
+    { scheduled_at: 0, expires_after: 0, rate_limit: { rate: 50, period: 'minute', spread: false } },
+  ]);
+});
+
+test('#triggerBroadcast sends the same payload without trigger options', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const calls: [Record<string, unknown> | undefined, Record<string, unknown> | undefined][] = [
+    [undefined, undefined],
+    [{ type: 'data' }, undefined],
+    [{ type: 'data' }, { segment: { id: 7 } }],
+    [{ type: 'data' }, { ids: [1], id_ignore_missing: true }],
+    [undefined, { emails: ['test@email.com'], email_ignore_missing: true }],
+  ];
+  calls.forEach(([data, recipients]) => {
+    t.context.client.triggerBroadcast(1, data, recipients);
+    const before = JSON.stringify(post.lastCall.args);
+    t.context.client.triggerBroadcast(1, data, recipients, undefined);
+    t.is(JSON.stringify(post.lastCall.args), before);
+    t.context.client.triggerBroadcast(1, data, recipients, {});
+    t.is(JSON.stringify(post.lastCall.args), before);
+    t.context.client.triggerBroadcast(1, data, recipients, { scheduled_at: undefined, rate_limit: undefined });
+    t.is(JSON.stringify(post.lastCall.args), before);
+  });
+});
+
+test('#triggerBroadcast combines trigger options with each recipient form', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const url = `${RegionUS.apiUrl}/campaigns/1/triggers`;
+  const options = {
+    scheduled_at: 1796128200,
+    expires_after: 3600,
+    rate_limit: { rate: 1000, period: 'hour' as const },
+  };
+  const per_user_data = [{ id: 1, data: { very: 'important' } }];
+  const data_file_url = 'https://my.s3.bucket.com';
+  const cases: [Record<string, unknown>, Record<string, unknown>][] = [
+    [{ segment: { id: 7 } }, { recipients: { segment: { id: 7 } } }],
+    [
+      { ids: [1], id_ignore_missing: true, exampleField: true },
+      { ids: [1], id_ignore_missing: true },
+    ],
+    [
+      { emails: ['test@email.com'], email_ignore_missing: true, email_add_duplicates: true },
+      { emails: ['test@email.com'], email_ignore_missing: true, email_add_duplicates: true },
+    ],
+    [
+      { per_user_data, id_ignore_missing: true },
+      { per_user_data, id_ignore_missing: true },
+    ],
+    [
+      { data_file_url, email_ignore_missing: true },
+      { data_file_url, email_ignore_missing: true },
+    ],
+  ];
+  cases.forEach(([recipients, sent]) => {
+    t.context.client.triggerBroadcast(1, { type: 'data' }, recipients, options);
+    t.deepEqual(post.lastCall.args, [url, { data: { type: 'data' }, ...sent, ...options }]);
+  });
+  t.context.client.triggerBroadcast(1, { type: 'data' }, undefined, options);
+  t.deepEqual(post.lastCall.args, [url, { data: { type: 'data' }, ...options }]);
+});
+
 test('#listExports: success', (t) => {
   sinon.stub(t.context.client.request, 'get');
   t.context.client.listExports();
