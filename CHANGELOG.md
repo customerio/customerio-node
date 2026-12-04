@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.7.0](https://github.com/customerio/customerio-node/compare/v5.6.0...v5.7.0) (2026-12-04)
+
+
+### Features
+
+* **api:** add customer opt-out methods and id_type on getCustomersAttributes ([#279](https://github.com/customerio/customerio-node/issues/279)) ([79d5e0f](https://github.com/customerio/customerio-node/commit/79d5e0fe5415c02a4d4be303ccdb0a713dfe059c))
+* **api:** add getTransactionalMessageContent and missing send fields ([#278](https://github.com/customerio/customerio-node/issues/278)) ([37a9ecc](https://github.com/customerio/customerio-node/commit/37a9ecc2896e1d15ca709885a411c9c01e348f44))
+
 ## [5.6.0](https://github.com/customerio/customerio-node/compare/v5.5.2...v5.6.0) (2026-12-01)
 
 
