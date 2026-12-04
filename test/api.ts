@@ -2435,6 +2435,110 @@ test('#getCollectionSource: gets a source by id and validates', (t) => {
   t.true(get.calledWith(`${API}/collections/sources/src_1`));
 });
 
+test('#createCollection: sends key_field and delete_field only when set', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.context.client.createCollection({ name: 'Plans', data: [{ sku: 'A-100' }] });
+  t.is(JSON.stringify(post.firstCall.args[1]), '{"name":"Plans","data":[{"sku":"A-100"}]}');
+  t.context.client.createCollection({
+    name: 'Plans',
+    url: 'https://example.com/rows.csv',
+    key_field: 'sku',
+    delete_field: 'deleted',
+  });
+  t.true(
+    post.secondCall.calledWith(`${API}/collections`, {
+      name: 'Plans',
+      url: 'https://example.com/rows.csv',
+      key_field: 'sku',
+      delete_field: 'deleted',
+    }),
+  );
+});
+
+test('#updateCollection: sends key_field and delete_field only when set', (t) => {
+  const put = sinon.stub(t.context.client.request, 'put');
+  t.context.client.updateCollection(9, { name: 'Renamed' });
+  t.is(JSON.stringify(put.firstCall.args[1]), '{"name":"Renamed"}');
+  t.context.client.updateCollection(9, { key_field: 'sku', delete_field: '' });
+  t.true(put.secondCall.calledWith(`${API}/collections/9`, { key_field: 'sku', delete_field: '' }));
+});
+
+test('#submitCollectionWrite: posts the write and validates', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.throws(() => t.context.client.submitCollectionWrite('', { data: [] }), { message: 'collectionId is required' });
+  t.throws(() => (t.context.client.submitCollectionWrite as any)(9, null), { message: 'write is required' });
+  t.throws(() => (t.context.client.submitCollectionWrite as any)(9, 'nope'), { message: 'write is required' });
+  const rows = {
+    data: [
+      { sku: 'A-100', price: 21 },
+      { sku: 'A-101', deleted: true },
+    ],
+  };
+  t.context.client.submitCollectionWrite(9, rows);
+  t.true(post.calledWith(`${API}/collections/9/writes`, rows));
+  const file = { source_id: 'src_1', path: 'daily/products.csv' };
+  t.context.client.submitCollectionWrite(9, file);
+  t.true(post.calledWith(`${API}/collections/9/writes`, file));
+});
+
+test('#setCollectionSync: puts the sync and validates', (t) => {
+  const put = sinon.stub(t.context.client.request, 'put');
+  t.throws(() => t.context.client.setCollectionSync('', { source_id: 'src_1' }), {
+    message: 'collectionId is required',
+  });
+  t.throws(() => (t.context.client.setCollectionSync as any)(9, null), { message: 'sync is required' });
+  t.throws(() => (t.context.client.setCollectionSync as any)(9, {}), { message: 'sync.source_id is required' });
+  const sync = { source_id: 'src_1', prefix: 'daily/', poll_hours: 6 };
+  t.context.client.setCollectionSync(9, sync);
+  t.true(put.calledWith(`${API}/collections/9/sync`, sync));
+});
+
+test('#pollCollectionSync: posts to the poll endpoint and validates', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.throws(() => t.context.client.pollCollectionSync(''), { message: 'collectionId is required' });
+  t.context.client.pollCollectionSync(9);
+  t.true(post.calledWith(`${API}/collections/9/sync/poll`));
+});
+
+test('#deleteCollectionSync: deletes the sync and validates', (t) => {
+  const destroy = sinon.stub(t.context.client.request, 'destroy');
+  t.throws(() => t.context.client.deleteCollectionSync(''), { message: 'collectionId is required' });
+  t.context.client.deleteCollectionSync(9);
+  t.true(destroy.calledWith(`${API}/collections/9/sync`));
+});
+
+test('#createCollectionSource: posts the source and validates', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.throws(() => (t.context.client.createCollectionSource as any)(null), { message: 'source is required' });
+  t.throws(() => (t.context.client.createCollectionSource as any)({ provider: 's3' }), {
+    message: 'source.name is required',
+  });
+  const source = {
+    name: 'exports',
+    provider: 's3' as const,
+    bucket: 'acme-exports',
+    prefix: 'imports',
+    region: 'us-east-1',
+    credentials: { access_key_id: 'AKID', secret_access_key: 'SECRET' },
+  };
+  t.context.client.createCollectionSource(source);
+  t.true(post.calledWith(`${API}/collections/sources`, source));
+});
+
+test('#checkCollectionSource: posts to the check endpoint and validates', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.throws(() => t.context.client.checkCollectionSource(''), { message: 'sourceId is required' });
+  t.context.client.checkCollectionSource('src_1');
+  t.true(post.calledWith(`${API}/collections/sources/src_1/check`));
+});
+
+test('#deleteCollectionSource: deletes the source and validates', (t) => {
+  const destroy = sinon.stub(t.context.client.request, 'destroy');
+  t.throws(() => t.context.client.deleteCollectionSource(''), { message: 'sourceId is required' });
+  t.context.client.deleteCollectionSource('src_1');
+  t.true(destroy.calledWith(`${API}/collections/sources/src_1`));
+});
+
 // Deliverability: ESP suppressions
 
 test('#searchSuppression: gets the search endpoint and validates', (t) => {
