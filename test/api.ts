@@ -2313,6 +2313,13 @@ test('#getCollectionContent: reads rows by key or a page with options', (t) => {
   t.true(get.calledWith(`${API}/collections/9/content?keys=A-100&limit=50`));
 });
 
+test('#getCollectionContent: rejects a keys list with no keys instead of reading every row', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.throws(() => t.context.client.getCollectionContent(9, { keys: [] }), { message: 'keys is required' });
+  t.throws(() => t.context.client.getCollectionContent(9, { keys: [''], limit: 50 }), { message: 'keys is required' });
+  t.false(get.called);
+});
+
 test('#getCollectionWrite: gets a write by id and validates', (t) => {
   const get = sinon.stub(t.context.client.request, 'get');
   t.throws(() => t.context.client.getCollectionWrite('', 'w1'), { message: 'collectionId is required' });

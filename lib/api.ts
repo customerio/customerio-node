@@ -546,7 +546,8 @@ export type CollectionContentOptions = {
    * Keys of the rows to read. The collection needs a key field. Rows come back in the order of
    * `keys`, and keys that match no row are left out. Each key is sent as its own `keys`
    * parameter, so a key may hold a comma when you pass more than one. When `keys` is set the
-   * API ignores `cursor` and `limit`.
+   * API ignores `cursor` and `limit`. An empty list (or one holding only empty strings) throws
+   * a `MissingParamError` instead of sending a request.
    */
   keys?: string[];
   /** The `next_cursor` from the previous page. Leave it out to read the first page. */
@@ -3621,7 +3622,8 @@ export class APIClient {
    * @param options Optional rows by key or page. See {@link CollectionContentOptions}.
    * @returns The parsed JSON response body: `{ rows: [...], next_cursor? }` when `options` asks
    *   for keys or a page.
-   * @throws {MissingParamError} If `collectionId` is empty.
+   * @throws {MissingParamError} If `collectionId` is empty, or `options.keys` is set but holds no
+   *   non-empty key.
    */
   getCollectionContent(collectionId: string | number, options: CollectionContentOptions = {}) {
     if (isEmpty(collectionId)) {
@@ -3631,6 +3633,12 @@ export class APIClient {
     // Each key is its own `keys` parameter: the API splits a lone `keys`
     // value on commas but reads repeated ones whole.
     const params = (options.keys ?? []).filter((key) => key !== '').map((key) => `keys=${encodeURIComponent(key)}`);
+
+    // A `keys` list with no keys left would read the whole collection, not no rows.
+    if (options.keys !== undefined && params.length === 0) {
+      throw new MissingParamError('keys');
+    }
+
     const page = buildQueryString({ cursor: options.cursor, limit: options.limit });
 
     if (page) {

@@ -1907,7 +1907,7 @@ Without `options`, the API returns the whole collection as newline-delimited JSO
 
 - **collectionId**: The collection's numeric id (required)
 - **options**: Object (optional)
-  - _keys_: An array of row keys. Rows come back in the order of your keys; keys that match no row are left out. When set, the API ignores `cursor` and `limit`.
+  - _keys_: An array of row keys. Rows come back in the order of your keys; keys that match no row are left out. When set, the API ignores `cursor` and `limit`. An empty array throws a `MissingParamError` instead of sending a request.
   - _limit_: Rows per page, 1–1000 (default 1000). A page holds up to 4 MB, so it can hold fewer rows.
   - _cursor_: The `next_cursor` from the previous page
 
