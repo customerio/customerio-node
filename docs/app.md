@@ -251,6 +251,31 @@ api.getCustomerSubscriptionPreferences("1", { language: "es-ES" });
 - **customerId**: Customer identifier, String or number (required)
 - **options**: Object (optional) — `idType`, and `language` (an IETF language tag used to localize topic names)
 
+### api.getCustomerOptouts(customerId)
+
+Look up the senders and channels a person has opted out of, across all channels.
+
+```javascript
+api.getCustomerOptouts("1");
+```
+
+#### Options
+
+- **customerId**: The person's `id` or `cio_id`, String or number (required)
+
+### api.updateCustomerOptouts(customerId, optouts)
+
+Opt a person out of, or back in to, specific senders and channels. The change is processed asynchronously.
+
+```javascript
+api.updateCustomerOptouts("1", [{ from: "+15551234567", optout: true, channel: "sms" }]);
+```
+
+#### Options
+
+- **customerId**: The person's `id` or `cio_id`, String or number (required)
+- **optouts**: A non-empty array of `{ from, optout, channel }` entries (required); `channel` is "sms" / "whatsapp" (the API defaults to "sms")
+
 ### api.searchCustomers(filter, options)
 
 Search for people matching a filter expression.
@@ -264,17 +289,19 @@ api.searchCustomers({ and: [{ segment: { id: 7 } }] }, { limit: 100 });
 - **filter**: A segment/attribute filter expression (and/or/not) (required)
 - **options**: Object (optional) — `start`, `limit`
 
-### api.getCustomersAttributes(ids)
+### api.getCustomersAttributes(ids, idType)
 
 Look up attributes and devices for a set of people in one request.
 
 ```javascript
 api.getCustomersAttributes(["1", "2", "3"]);
+api.getCustomersAttributes(["a@example.com"], IdentifierType.Email);
 ```
 
 #### Options
 
 - **ids**: A non-empty array of customer identifiers (required)
+- **idType**: One of "id" / "email" / "cio_id" (optional); every value in `ids` must be this kind
 
 ### api.getObjectAttributes(objectTypeId, objectId, idType)
 

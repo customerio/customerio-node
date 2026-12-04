@@ -50,6 +50,23 @@ export type CustomerSubscriptionPreferencesOptions = {
   language?: string;
 };
 
+/** A channel a person can opt out of a sender on. */
+export type OptoutChannel = 'sms' | 'whatsapp';
+
+/** One sender/channel entry for {@link APIClient.updateCustomerOptouts}. */
+export type CustomerOptoutUpdate = {
+  /**
+   * The sender to opt the person out of, or back in to. For SMS, a sender phone
+   * number (E.164), an alphanumeric sender ID, or a messaging-service SID; for
+   * WhatsApp, the sender phone number.
+   */
+  from: string;
+  /** `true` opts the person out of the sender, `false` opts them back in. */
+  optout: boolean;
+  /** The channel for the opt-out. The API defaults to `sms` when omitted. */
+  channel?: OptoutChannel;
+};
+
 /** Options for {@link APIClient.getObjectRelationships}. */
 export type ObjectRelationshipsOptions = PaginationOptions & {
   /** Which identifier kind `objectId` is. Defaults to the API's default (`object_id`). */
@@ -1159,6 +1176,43 @@ export class APIClient {
   }
 
   /**
+   * Look up the senders and channels a person has opted out of, across all
+   * opt-out channels. An entry's presence means the person is opted out.
+   *
+   * @param customerId The person's `id` or `cio_id`.
+   * @returns The parsed JSON response body (`{ optouts: [{ from, channel }] }`).
+   * @throws {MissingParamError} If `customerId` is empty.
+   */
+  getCustomerOptouts(customerId: string | number) {
+    if (isEmpty(customerId)) {
+      throw new MissingParamError('customerId');
+    }
+
+    return this.request.get(`${this.apiRoot}/customers/${encodeURIComponent(customerId)}/optouts`);
+  }
+
+  /**
+   * Opt a person out of, or back in to, specific senders and channels. The API
+   * processes the change asynchronously, so a read right after may not show it yet.
+   *
+   * @param customerId The person's `id` or `cio_id`.
+   * @param optouts One entry per sender/channel (non-empty). See {@link CustomerOptoutUpdate}.
+   * @returns The parsed JSON response body (empty on success).
+   * @throws {MissingParamError} If `customerId` is empty or `optouts` is not a non-empty array.
+   */
+  updateCustomerOptouts(customerId: string | number, optouts: CustomerOptoutUpdate[]) {
+    if (isEmpty(customerId)) {
+      throw new MissingParamError('customerId');
+    }
+
+    if (!Array.isArray(optouts) || optouts.length === 0) {
+      throw new MissingParamError('optouts');
+    }
+
+    return this.request.put(`${this.apiRoot}/customers/${encodeURIComponent(customerId)}/optouts`, { optouts });
+  }
+
+  /**
    * Search for people matching a filter.
    *
    * @param filter A segment/attribute filter expression (and/or/not). See {@link Filter}.
@@ -1180,15 +1234,23 @@ export class APIClient {
    * Look up attributes and devices for a set of people in one request.
    *
    * @param ids The identifiers of the people to look up (non-empty).
+   * @param idType Which identifier kind every value in `ids` is. Omit to use the API's default.
    * @returns The parsed JSON response body (`{ customers: [...] }`).
    * @throws {MissingParamError} If `ids` is not a non-empty array.
+   * @throws {Error} If `idType` is provided and is not a valid {@link IdentifierType}.
    */
-  getCustomersAttributes(ids: Array<string | number>) {
+  getCustomersAttributes(ids: Array<string | number>, idType?: IdentifierType) {
     if (!Array.isArray(ids) || ids.length === 0) {
       throw new MissingParamError('ids');
     }
 
-    return this.request.post(`${this.apiRoot}/customers/attributes`, { ids });
+    if (idType !== undefined && !isIdentifierType(idType)) {
+      throw new Error('idType must be one of "id", "cio_id", or "email"');
+    }
+
+    const query = buildQueryString({ id_type: idType });
+
+    return this.request.post(`${this.apiRoot}/customers/attributes${query}`, { ids });
   }
 
   /**

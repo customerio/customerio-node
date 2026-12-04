@@ -1081,6 +1081,26 @@ test('#getCustomerSubscriptionPreferences: forwards language and id_type', (t) =
   t.true(get.calledWith(`${API}/customers/1/subscription_preferences?id_type=cio_id&language=es-ES`));
 });
 
+test('#getCustomerOptouts: gets the optouts path and requires customerId', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.throws(() => (t.context.client.getCustomerOptouts as any)(''), { message: 'customerId is required' });
+  t.context.client.getCustomerOptouts('a b');
+  t.true(get.calledWith(`${API}/customers/a%20b/optouts`));
+});
+
+test('#updateCustomerOptouts: puts a non-empty optouts array and validates', (t) => {
+  const put = sinon.stub(t.context.client.request, 'put');
+  const optouts = [
+    { from: '+15551234567', optout: true },
+    { from: '+15559876543', optout: false, channel: 'whatsapp' as const },
+  ];
+  t.throws(() => t.context.client.updateCustomerOptouts('', optouts), { message: 'customerId is required' });
+  t.throws(() => t.context.client.updateCustomerOptouts('1', []), { message: 'optouts is required' });
+  t.throws(() => (t.context.client.updateCustomerOptouts as any)('1'), { message: 'optouts is required' });
+  t.context.client.updateCustomerOptouts('1', optouts);
+  t.true(put.calledWith(`${API}/customers/1/optouts`, { optouts }));
+});
+
 test('#searchCustomers: posts filter with pagination query', (t) => {
   const post = sinon.stub(t.context.client.request, 'post');
   const filter: Filter = { and: [{ segment: { id: 7 } }] };
@@ -1095,6 +1115,15 @@ test('#getCustomersAttributes: posts a non-empty ids array', (t) => {
   t.throws(() => (t.context.client.getCustomersAttributes as any)('1'), { message: 'ids is required' });
   t.context.client.getCustomersAttributes(['1', '2']);
   t.true(post.calledWith(`${API}/customers/attributes`, { ids: ['1', '2'] }));
+});
+
+test('#getCustomersAttributes: forwards id_type and validates it', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.throws(() => t.context.client.getCustomersAttributes(['1'], 'nope' as any), {
+    message: 'idType must be one of "id", "cio_id", or "email"',
+  });
+  t.context.client.getCustomersAttributes(['a@example.com'], IdentifierType.Email);
+  t.true(post.calledWith(`${API}/customers/attributes?id_type=email`, { ids: ['a@example.com'] }));
 });
 
 test('#getObjectAttributes: builds the object path and validates', (t) => {
