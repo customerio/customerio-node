@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.9.0](https://github.com/customerio/customerio-node/compare/v5.8.0...v5.9.0) (2026-12-04)
+
+
+### Features
+
+* **api:** accept an audience filter on triggerBroadcast ([#285](https://github.com/customerio/customerio-node/issues/285)) ([50378a7](https://github.com/customerio/customerio-node/commit/50378a7e67e9e6cfdbdd55c8c935e7fe506ce7a1))
+* **api:** accept schedule, expiry and rate limit on triggerBroadcast ([#283](https://github.com/customerio/customerio-node/issues/283)) ([30b5563](https://github.com/customerio/customerio-node/commit/30b5563e7723dff665144fae333421e4559a3f55))
+* **api:** add cancelBroadcastTrigger ([#281](https://github.com/customerio/customerio-node/issues/281)) ([38411a7](https://github.com/customerio/customerio-node/commit/38411a7fafbd56fb09b564f913825da58c2e46a0))
+* **api:** add collection source, sync and write lookups ([#282](https://github.com/customerio/customerio-node/issues/282)) ([fcd1639](https://github.com/customerio/customerio-node/commit/fcd16394cf2ddda4b054b12dd54a85d59a67c70d))
+* **api:** add collection source, sync and write methods ([#284](https://github.com/customerio/customerio-node/issues/284)) ([0324c02](https://github.com/customerio/customerio-node/commit/0324c02da2c298ae595960870e4846461f707278))
+
 ## [5.8.0](https://github.com/customerio/customerio-node/compare/v5.7.0...v5.8.0) (2026-12-04)
 
 
