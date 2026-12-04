@@ -631,27 +631,27 @@ api.downloadExport(1);
 
 - **export_id**: String or number (required)
 
-### api.createCustomersExport(filters)
+### api.createCustomersExport(filters, attributes)
 
 Provide filters and attributes describing the customers you want to export. This endpoint returns export metadata; use the /exports/{export_id}/endpoint to download your export.
 
 ```javascript
 api.createCustomersExport({
-  filters: {
-    and: [
-      {
-        segment: {
-          id: 3,
-        },
+  and: [
+    {
+      segment: {
+        id: 3,
       },
-    ],
-  },
+    },
+  ],
 });
+api.createCustomersExport({ and: [{ segment: { id: 3 } }] }, ["email", "plan"]);
 ```
 
 #### Options
 
 - **filters**: Object (required)
+- **attributes**: Array of person attribute names to include as extra columns (optional)
 
 You can read more about the filter object syntax on the [export customer data](https://customer.io/docs/api/#operation/exportPeopleData) docs.
 
@@ -667,12 +667,13 @@ api.createDeliveriesExport(1, {
   metric: "attempted",
   drafts: false,
 });
+api.createDeliveriesExport(1, { template_id: 5 });
 ```
 
 #### Options
 
 - **newsletter_id**: String or number (required)
-- **options**: Object
+- **options**: Object (optional) with `start`, `end`, `attributes`, `metric`, `drafts`, and `template_id` (restrict the export to one message template of the send)
 
 You can read more about the available options on the [export deliveries data](https://customer.io/docs/api/#operation/exportDeliveriesData) docs.
 

@@ -485,6 +485,21 @@ test('#createCustomersExport: fails without filters', (t) => {
   t.falsy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/exports/customers`));
 });
 
+test('#createCustomersExport: sends attributes when provided', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const filters: Filter = { and: [{ segment: { id: 1 } }] };
+  t.context.client.createCustomersExport(filters, ['email', 'plan']);
+  t.true(post.calledWith(`${RegionUS.apiUrl}/exports/customers`, { filters, attributes: ['email', 'plan'] }));
+});
+
+test('#createDeliveriesExport: sends template_id', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.context.client.createDeliveriesExport(1, { template_id: 5, metric: DeliveryExportMetric.Sent });
+  t.true(
+    post.calledWith(`${RegionUS.apiUrl}/exports/deliveries`, { newsletter_id: 1, template_id: 5, metric: 'sent' }),
+  );
+});
+
 test('#createDeliveriesExport: success with options', (t) => {
   sinon.stub(t.context.client.request, 'post');
   const options: DeliveryExportRequestOptions = {
