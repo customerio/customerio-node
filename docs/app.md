@@ -873,6 +873,21 @@ api.getBroadcastTriggerErrors(1, 5, { limit: 100 });
 - **triggerId**: The trigger id (required)
 - **options**: Object (optional) — `start`, `limit`
 
+### api.cancelBroadcastTrigger(broadcastId, triggerId)
+
+Cancel a broadcast trigger scheduled with `scheduled_at` before it fires. A trigger with a `rate_limit` can also be cancelled while it sends: no more people enter the broadcast, and people who already entered continue. The broadcast itself isn't cancelled, so you can trigger it again. Returns the trigger with `cancelled_at` set.
+
+```javascript
+api.cancelBroadcastTrigger(1, 5);
+```
+
+The API responds `409` if the trigger is resolving its audience, sending without a `rate_limit`, or already sent.
+
+#### Options
+
+- **broadcastId**: The broadcast (campaign) id (required)
+- **triggerId**: The trigger id returned by `triggerBroadcast` (required)
+
 ### api.listBroadcasts()
 
 List the broadcasts in your workspace.
