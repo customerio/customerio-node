@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.8.0](https://github.com/customerio/customerio-node/compare/v5.7.0...v5.8.0) (2026-12-04)
+
+
+### Features
+
+* **api:** add attributes and template_id to export requests ([#280](https://github.com/customerio/customerio-node/issues/280)) ([4f9af5f](https://github.com/customerio/customerio-node/commit/4f9af5f31784d7196e42c3fc9971d8c1495808a4))
+
 ## [5.7.0](https://github.com/customerio/customerio-node/compare/v5.6.0...v5.7.0) (2026-12-04)
 
 
