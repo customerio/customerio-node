@@ -1891,17 +1891,25 @@ api.deleteCollection(9);
 
 - **collectionId**: The collection's numeric id (required)
 
-### api.getCollectionContent(collectionId)
+### api.getCollectionContent(collectionId[, options])
 
-Get a collection's content — the full array of data rows.
+Get a collection's content — its data rows. Pass `keys` to read specific rows by key (the collection needs a key field), or `limit` and `cursor` to read one page of rows. Both return `{ rows: [...], next_cursor }`; pass `next_cursor` as `cursor` to read the next page. It's absent on the last page and on reads by key.
 
 ```javascript
-api.getCollectionContent(9);
+api.getCollectionContent(9, { limit: 500 });
+api.getCollectionContent(9, { cursor: "MS40NTg3", limit: 500 });
+api.getCollectionContent(9, { keys: ["A-100", "A-101"] });
 ```
+
+Without `options`, the API returns the whole collection as newline-delimited JSON, which parses as JSON only when the collection holds at most one row. Page through larger collections instead. The API responds `409` when the collection's rows were replaced since you read the `cursor`: start again without one.
 
 #### Options
 
 - **collectionId**: The collection's numeric id (required)
+- **options**: Object (optional)
+  - _keys_: An array of row keys. Rows come back in the order of your keys; keys that match no row are left out. When set, the API ignores `cursor` and `limit`. An empty array throws a `MissingParamError` instead of sending a request.
+  - _limit_: Rows per page, 1–1000 (default 1000). A page holds up to 4 MB, so it can hold fewer rows.
+  - _cursor_: The `next_cursor` from the previous page
 
 ### api.updateCollectionContent(collectionId, content)
 
@@ -1918,6 +1926,64 @@ api.updateCollectionContent(9, [
 
 - **collectionId**: The collection's numeric id (required)
 - **content**: An array of row objects (required)
+
+### api.getCollectionWrite(collectionId, writeId)
+
+Get the result of a write submitted to a collection: whether it is queued, applied, replaced or failed, and what failed. The API responds `404` when it has no write with this id for the collection.
+
+```javascript
+api.getCollectionWrite(9, "01JD8X4Q6R2W7N3K5M9P1T0VZC");
+```
+
+#### Options
+
+- **collectionId**: The collection's numeric id (required)
+- **writeId**: The write `id` returned when the write was submitted (required)
+
+### api.getCollectionSync(collectionId)
+
+Get a collection's sync: its source, prefix, schedule and `state` (`active`, or `failed` when the last check stopped at a file it couldn't load), the last file loaded and the last error. The API responds `404` when the collection has no sync.
+
+```javascript
+api.getCollectionSync(9);
+```
+
+#### Options
+
+- **collectionId**: The collection's numeric id (required)
+
+### api.getCollectionSyncRejects(collectionId[, options])
+
+List the rows from a collection's synced files that couldn't be loaded, sorted by file and then by row. Returns `{ rejects: [...], next_cursor }`; pass `next_cursor` as `cursor` to read the next page. The API responds `404` when the collection has no sync.
+
+```javascript
+api.getCollectionSyncRejects(9, { limit: 100 });
+```
+
+#### Options
+
+- **collectionId**: The collection's numeric id (required)
+- **options**: Object (optional) — `cursor`, `limit` (1–1000, default 100)
+
+### api.listCollectionSources()
+
+List the cloud storage buckets connected to your workspace as collection sources. A source's credentials are never returned.
+
+```javascript
+api.listCollectionSources();
+```
+
+### api.getCollectionSource(sourceId)
+
+Get a collection source, without its credentials.
+
+```javascript
+api.getCollectionSource("src_1");
+```
+
+#### Options
+
+- **sourceId**: The source's id (required)
 
 ## Deliverability
 
