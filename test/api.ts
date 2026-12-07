@@ -550,6 +550,81 @@ test('#triggerBroadcast sends the same bytes without a trigger filter', (t) => {
   });
 });
 
+test('#triggerBroadcast sends phones at the top level', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const url = `${RegionUS.apiUrl}/campaigns/1/triggers`;
+  const phones = ['+12065550101', '+14155550102'];
+  t.context.client.triggerBroadcast(1, undefined, { phones });
+  t.deepEqual(post.lastCall.args, [url, { phones }]);
+  t.context.client.triggerBroadcast(1, { type: 'data' }, { phones, phone_ignore_missing: true });
+  t.deepEqual(post.lastCall.args, [url, { data: { type: 'data' }, phones, phone_ignore_missing: true }]);
+  t.context.client.triggerBroadcast(1, undefined, { phones, phone_add_duplicates: true });
+  t.deepEqual(post.lastCall.args, [url, { phones, phone_add_duplicates: true }]);
+  t.context.client.triggerBroadcast(
+    1,
+    undefined,
+    { phones, phone_ignore_missing: true, phone_add_duplicates: true, segment: { id: 7 }, id_ignore_missing: true },
+    { scheduled_at: 1796128200 },
+  );
+  t.deepEqual(post.lastCall.args, [
+    url,
+    { phones, phone_ignore_missing: true, phone_add_duplicates: true, scheduled_at: 1796128200 },
+  ]);
+  t.context.client.triggerBroadcast(1, undefined, {
+    phones,
+    phone_ignore_missing: false,
+    phone_add_duplicates: undefined,
+  });
+  t.deepEqual(post.lastCall.args, [url, { phones }]);
+});
+
+test('#triggerBroadcast sends the phone flags with per_user_data and data_file_url', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const url = `${RegionUS.apiUrl}/campaigns/1/triggers`;
+  const per_user_data = [{ phone: '+12065550101', data: { very: 'important' } }];
+  const data_file_url = 'https://my.s3.bucket.com';
+  const flags = { phone_ignore_missing: true, phone_add_duplicates: true };
+  t.context.client.triggerBroadcast(1, undefined, { per_user_data, id_ignore_missing: true, ...flags });
+  t.deepEqual(post.lastCall.args, [url, { per_user_data, id_ignore_missing: true, ...flags }]);
+  t.context.client.triggerBroadcast(1, undefined, { data_file_url, phone_ignore_missing: true });
+  t.deepEqual(post.lastCall.args, [url, { data_file_url, phone_ignore_missing: true }]);
+});
+
+test('#triggerBroadcast sends the same bytes for the other recipient forms', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const per_user_data = [{ id: 1, data: { very: 'important' } }];
+  const phoneFlags = { phone_ignore_missing: true, phone_add_duplicates: true };
+  const calls: [Record<string, unknown> | undefined, string][] = [
+    [{ segment: { id: 7 } }, '{"data":{"type":"data"},"recipients":{"segment":{"id":7}}}'],
+    [
+      { segment: { id: 7 }, ...phoneFlags },
+      '{"data":{"type":"data"},"recipients":{"segment":{"id":7},"phone_ignore_missing":true,"phone_add_duplicates":true}}',
+    ],
+    [
+      { ids: [1], id_ignore_missing: true, ...phoneFlags },
+      '{"data":{"type":"data"},"ids":[1],"id_ignore_missing":true}',
+    ],
+    [
+      { emails: ['test@email.com'], email_add_duplicates: true, ...phoneFlags },
+      '{"data":{"type":"data"},"emails":["test@email.com"],"email_add_duplicates":true}',
+    ],
+    [{ ids: [1], phones: ['+12065550101'] }, '{"data":{"type":"data"},"ids":[1]}'],
+    [
+      { per_user_data, id_ignore_missing: true, email_ignore_missing: true },
+      '{"data":{"type":"data"},"per_user_data":[{"id":1,"data":{"very":"important"}}],"id_ignore_missing":true,"email_ignore_missing":true}',
+    ],
+    [
+      { data_file_url: 'https://my.s3.bucket.com', email_add_duplicates: true },
+      '{"data":{"type":"data"},"data_file_url":"https://my.s3.bucket.com","email_add_duplicates":true}',
+    ],
+    [undefined, '{"data":{"type":"data"}}'],
+  ];
+  calls.forEach(([recipients, body]) => {
+    t.context.client.triggerBroadcast(1, { type: 'data' }, recipients);
+    t.is(JSON.stringify(post.lastCall.args[1]), body);
+  });
+});
+
 test('#listExports: success', (t) => {
   sinon.stub(t.context.client.request, 'get');
   t.context.client.listExports();

@@ -129,6 +129,12 @@ You can also use emails or ids to select recipients, and pass optional API param
 api.triggerBroadcast(1, { name: "foo" }, { emails: ["example@emails.com"], email_ignore_missing: true });
 ```
 
+Or select recipients by phone number with `phones`, matched to the `phone` attribute of people in your workspace. Include the country code. `phone_ignore_missing` skips numbers that match no one, and `phone_add_duplicates` sends to every person who holds a number; without them, either case fails the trigger. Both flags also apply to the `phone` key in `per_user_data` and `data_file_url` entries.
+
+```javascript
+api.triggerBroadcast(1, { name: "foo" }, { phones: ["+12065550101"], phone_ignore_missing: true });
+```
+
 [You can learn more about the available recipient fields here](https://customer.io/docs/api/#operation/triggerBroadcast).
 
 Both `data` and `recipients` are optional. Omitting `recipients` sends the broadcast to its configured recipients. Note that the parameters are positional: to pass `recipients` without `data`, pass `undefined` for `data` — passing the recipient selector as the second argument would send it as liquid data instead.
@@ -153,10 +159,10 @@ api.triggerBroadcast(
 );
 ```
 
-- `scheduled_at`: Unix timestamp in seconds. The API refuses one more than 5 minutes in the past. `ids`, `emails`, `per_user_data` and `data_file_url` fix the audience when you make the request; a segment `recipients` filter is evaluated when the send fires. Cancel a scheduled trigger with `api.cancelBroadcastTrigger` before it fires.
+- `scheduled_at`: Unix timestamp in seconds. The API refuses one more than 5 minutes in the past. `ids`, `emails`, `phones`, `per_user_data` and `data_file_url` fix the audience when you make the request; a segment `recipients` filter is evaluated when the send fires. Cancel a scheduled trigger with `api.cancelBroadcastTrigger` before it fires.
 - `expires_after`: seconds after the send starts (`scheduled_at`, or when the API receives the request) past which unsent messages are discarded instead of delivered late, up to 2592000 (30 days). Omit or `0` for no expiry, or for 30 days when `rate_limit` is set.
 - `rate_limit`: `{ rate, period, spread }`. `rate` is the most people who enter per `period` (`"minute"`, `"hour"` or `"day"`), from 1 to 10000000. `spread` defaults to `true` (an even pace across the period); `false` lets the whole `rate` in at the start of each period. For a broadcast with one message this is the send rate; later messages in a longer workflow can go out faster.
-- `filter`: narrows the recipients to the people who also match it. Combine `segment`, `attribute` and `device_attribute` conditions with `and`, `or` and `not`. A `device_attribute` condition matches a person when any of their devices meets it (`field`, `operator` `"eq"` or `"exists"`, `value` with `"eq"`, optional `inverse`); `{ field: "id", operator: "exists" }` means "has a device". It needs a segment `recipients` filter or a non-empty `ids`, `emails`, `per_user_data` or `data_file_url` list to narrow: the API refuses it without one, since the broadcast's configured recipients can't be narrowed. It is checked when the send fires.
+- `filter`: narrows the recipients to the people who also match it. Combine `segment`, `attribute` and `device_attribute` conditions with `and`, `or` and `not`. A `device_attribute` condition matches a person when any of their devices meets it (`field`, `operator` `"eq"` or `"exists"`, `value` with `"eq"`, optional `inverse`); `{ field: "id", operator: "exists" }` means "has a device". It needs a segment `recipients` filter or a non-empty `ids`, `emails`, `phones`, `per_user_data` or `data_file_url` list to narrow: the API refuses it without one, since the broadcast's configured recipients can't be narrowed. It is checked when the send fires.
 
 ```javascript
 // Send to these people, but only the ones with a device.
