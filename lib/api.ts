@@ -838,9 +838,9 @@ export type BroadcastTriggerOptions = {
   /**
    * Unix timestamp in seconds to send at. Omit it or pass `0` to send right away. The API refuses
    * a timestamp more than 5 minutes in the past, or one in milliseconds. `ids`, `emails`,
-   * `per_user_data` and `data_file_url` fix the audience when you make the request; a segment
-   * `recipients` filter is evaluated when the send fires. A scheduled trigger can be cancelled
-   * with {@link APIClient.cancelBroadcastTrigger} until it fires.
+   * `phones`, `per_user_data` and `data_file_url` fix the audience when you make the request; a
+   * segment `recipients` filter is evaluated when the send fires. A scheduled trigger can be
+   * cancelled with {@link APIClient.cancelBroadcastTrigger} until it fires.
    */
   scheduled_at?: number;
   /**
@@ -862,10 +862,10 @@ export type BroadcastTriggerOptions = {
    * Narrows the audience to the people who also match this filter, e.g. only the listed people
    * who have a device (`{ device_attribute: { field: 'id', operator: FilterOperator.Exists } }`).
    * It needs an audience to narrow: a segment `recipients` filter or a non-empty `ids`, `emails`,
-   * `per_user_data` or `data_file_url`. The API refuses it with none (the broadcast's saved
-   * recipients can't be narrowed) and refuses an empty filter. It is checked when the send fires,
-   * and every listed identifier is still looked up first, so it doesn't raise the list limits.
-   * See {@link BroadcastTriggerFilter}.
+   * `phones`, `per_user_data` or `data_file_url`. The API refuses it with none (the broadcast's
+   * saved recipients can't be narrowed) and refuses an empty filter. It is checked when the send
+   * fires, and every listed identifier is still looked up first, so it doesn't raise the list
+   * limits. See {@link BroadcastTriggerFilter}.
    */
   filter?: BroadcastTriggerFilter;
 };
@@ -915,8 +915,23 @@ export type DeliveryExportRequestOptions = {
 const BROADCASTS_ALLOWED_RECIPIENT_FIELDS = {
   ids: ['ids', 'id_ignore_missing'],
   emails: ['emails', 'email_ignore_missing', 'email_add_duplicates'],
-  per_user_data: ['per_user_data', 'id_ignore_missing', 'email_ignore_missing', 'email_add_duplicates'],
-  data_file_url: ['data_file_url', 'id_ignore_missing', 'email_ignore_missing', 'email_add_duplicates'],
+  per_user_data: [
+    'per_user_data',
+    'id_ignore_missing',
+    'email_ignore_missing',
+    'email_add_duplicates',
+    'phone_ignore_missing',
+    'phone_add_duplicates',
+  ],
+  data_file_url: [
+    'data_file_url',
+    'id_ignore_missing',
+    'email_ignore_missing',
+    'email_add_duplicates',
+    'phone_ignore_missing',
+    'phone_add_duplicates',
+  ],
+  phones: ['phones', 'phone_ignore_missing', 'phone_add_duplicates'],
 };
 
 const filterRecipientsDataForField = (recipients: Recipients, field: BroadcastsAllowedRecipientFieldsKeys) => {
@@ -1088,11 +1103,17 @@ export class APIClient {
    * Trigger an API-triggered broadcast (campaign).
    *
    * `recipients` may contain one of the special fields `ids`, `emails`,
-   * `per_user_data`, or `data_file_url` (with associated `*_ignore_missing` /
-   * `email_add_duplicates` flags); when present, that field's allowed
+   * `per_user_data`, `data_file_url`, or `phones` (with associated `*_ignore_missing` /
+   * `*_add_duplicates` flags); when present, that field's allowed
    * companions are forwarded and any other recipients fields are ignored.
    * Otherwise the entire `recipients` object is forwarded verbatim alongside
    * `data` (use this for segment-based recipients).
+   *
+   * `phones` lists phone numbers, matched to the `phone` attribute of people in the workspace;
+   * include the country code. `phone_ignore_missing` skips numbers that match no one instead of
+   * failing the trigger, and `phone_add_duplicates` sends to every person who holds a number
+   * instead of failing the trigger. Both flags also apply to the `phone` key in `per_user_data`
+   * and `data_file_url` entries, which is used only when the entry has no `id` or `email`.
    *
    * Both `data` and `recipients` are optional; omitting `recipients` sends the
    * broadcast to its configured recipients.
