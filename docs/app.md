@@ -2614,3 +2614,86 @@ auditApi.getAccountAuditLog(1234);
 #### Options
 
 - **auditLogId**: The entry's `id` (required)
+
+## Live notifications
+
+Start, update and end iOS Live Activities and Android live notifications, and check their status. `startLiveNotification` returns the `instance_id` the other calls take. Send the complete `content_state` on every call: partial updates aren't supported.
+
+### api.startLiveNotification(request)
+
+Start an activity for a person. On iOS this is a push-to-start (iOS 17.2 or later), so the device needs a push-to-start token for the `notification_type`, and the request needs a `push_payload.alert` with a title and body. On Android the SDK renders an FCM data message.
+
+```javascript
+const { instance_id } = await api.startLiveNotification({
+  identifiers: { id: "user_123" },
+  notification_type: "io.customer.livenotifications.segments",
+  attributes: { header: "Order 1001" },
+  content_state: { status: "Packed", segmentsTotal: 4, segmentsComplete: 1 },
+  platform: "ios",
+  push_payload: { alert: { title: "Order 1001", body: "Your order is packed" } },
+});
+```
+
+#### Options
+
+- **request**: Object (required)
+  - _identifiers_: Exactly one of `{ id }`, `{ email }` or `{ phone }` for a person who already exists (required)
+  - _notification_type_: The reverse-DNS activity type your app registered with the SDK (required)
+  - _attributes_: Static fields used to create the activity, at least one (required)
+  - _content_state_: The initial dynamic content, at least one field (required)
+  - _device_id_: The device token of the device to start it on
+  - _platform_: `"ios"` or `"android"`
+  - _app_identifier_: The bundle ID or package name of the app to start it on, when your workspace has more than one app
+  - _push_payload_: `{ alert: { title, body, sound } }`, required for iOS
+  - _deep_link_: A link to open when the person taps the activity
+  - _expiration_: Unix timestamp (seconds) at most 6 hours from now; defaults to 6 hours after the start
+
+### api.updateLiveNotification(request)
+
+Push a new content state to a running activity. Without a `push_payload`, the update is silent.
+
+```javascript
+api.updateLiveNotification({
+  instance_id,
+  content_state: { status: "Out for delivery", segmentsTotal: 4, segmentsComplete: 3 },
+});
+```
+
+#### Options
+
+- **request**: Object (required)
+  - _instance_id_: The activity's instance ID (required)
+  - _content_state_: The complete new content state (required)
+  - _attributes_: Static fields, for renderers that need them alongside the content state
+  - _push_payload_: `{ alert: { title, body, sound } }`; an alert needs both `title` and `body`
+  - _deep_link_: A link to open when the person taps the activity
+
+### api.endLiveNotification(request)
+
+End a running activity, optionally with a final content state to show.
+
+```javascript
+api.endLiveNotification({
+  instance_id,
+  content_state: { status: "Delivered", segmentsTotal: 4, segmentsComplete: 4 },
+});
+```
+
+#### Options
+
+- **request**: Object (required)
+  - _instance_id_: The activity's instance ID (required)
+  - _content_state_: The final content state; defaults to the last one you sent
+  - _attributes_, _push_payload_, _deep_link_: As for `updateLiveNotification`
+
+### api.getLiveNotification(instanceId)
+
+Get an activity's `state` (`active`, `ended`, `expired` or `failed`), its `started_at`, `ended_at` and `expires_at` timestamps, and its `last_delivery`. A recently started activity can answer `404` until it's processed.
+
+```javascript
+const { state, last_delivery } = await api.getLiveNotification(instance_id);
+```
+
+#### Options
+
+- **instanceId**: The activity's instance ID (required)

@@ -3100,3 +3100,106 @@ test('#getAccountAuditLog: gets a single account entry and validates', (t) => {
   t.context.client.getAccountAuditLog('1234');
   t.true(get.calledWith(`${API}/account/audit_logs/1234`));
 });
+
+// Live notifications
+
+test('#startLiveNotification: posts the request and validates', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.throws(() => (t.context.client.startLiveNotification as any)(null), { message: 'request is required' });
+  t.throws(() => (t.context.client.startLiveNotification as any)('nope'), { message: 'request is required' });
+  t.throws(() => (t.context.client.startLiveNotification as any)({ notification_type: 'com.example.order' }), {
+    message: 'request.identifiers is required',
+  });
+  t.throws(
+    () =>
+      (t.context.client.startLiveNotification as any)({
+        identifiers: 'user_1',
+        notification_type: 'com.example.order',
+      }),
+    { message: 'request.identifiers is required' },
+  );
+  t.throws(
+    () =>
+      (t.context.client.startLiveNotification as any)({
+        identifiers: { id: 'user_1' },
+        notification_type: ' ',
+        attributes: { order: '1' },
+        content_state: { status: 'Packed' },
+      }),
+    { message: 'request.notification_type is required' },
+  );
+  const request = {
+    identifiers: { id: 'user_1' },
+    notification_type: 'com.example.order',
+    attributes: { order: '1001' },
+    content_state: { status: 'Packed' },
+  };
+  t.context.client.startLiveNotification(request);
+  t.true(post.calledWith(`${API}/live_notifications/start`, request));
+});
+
+test('#startLiveNotification: sends every optional field as given', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const request = {
+    identifiers: { email: 'person@example.com' },
+    notification_type: 'io.customer.livenotifications.segments',
+    attributes: { header: 'Order 1001' },
+    content_state: { status: 'Out for delivery', segmentsTotal: 4, segmentsComplete: 3 },
+    device_id: 'device-token',
+    platform: 'ios' as const,
+    app_identifier: 'com.example.app',
+    push_payload: { alert: { title: 'On its way', body: 'Order 1001 is out for delivery', sound: 'default' } },
+    deep_link: 'example://orders/1001',
+    expiration: 1796700000,
+  };
+  t.context.client.startLiveNotification(request);
+  t.true(post.calledWith(`${API}/live_notifications/start`, request));
+});
+
+test('#updateLiveNotification: posts the request and validates', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.throws(() => (t.context.client.updateLiveNotification as any)(null), { message: 'request is required' });
+  t.throws(() => (t.context.client.updateLiveNotification as any)(7), { message: 'request is required' });
+  t.throws(() => (t.context.client.updateLiveNotification as any)({ content_state: { status: 'Shipped' } }), {
+    message: 'request.instance_id is required',
+  });
+  const request = {
+    instance_id: '01JEXAMPLE0000000000000000',
+    content_state: { status: 'Shipped' },
+    attributes: { order: '1001' },
+    push_payload: { alert: { title: 'Shipped', body: 'Order 1001 shipped' } },
+    deep_link: 'example://orders/1001',
+  };
+  t.context.client.updateLiveNotification(request);
+  t.true(post.calledWith(`${API}/live_notifications/update`, request));
+});
+
+test('#endLiveNotification: posts the request and validates', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.throws(() => (t.context.client.endLiveNotification as any)(undefined), { message: 'request is required' });
+  t.throws(() => (t.context.client.endLiveNotification as any)('nope'), { message: 'request is required' });
+  t.throws(() => (t.context.client.endLiveNotification as any)({ instance_id: '' }), {
+    message: 'request.instance_id is required',
+  });
+  t.context.client.endLiveNotification({ instance_id: '01JEXAMPLE0000000000000000' });
+  t.true(post.calledWith(`${API}/live_notifications/end`, { instance_id: '01JEXAMPLE0000000000000000' }));
+  const request = {
+    instance_id: '01JEXAMPLE0000000000000000',
+    content_state: { status: 'Delivered' },
+    attributes: { order: '1001' },
+    push_payload: { alert: { title: 'Delivered', body: 'Order 1001 arrived' } },
+    deep_link: 'example://orders/1001',
+  };
+  t.context.client.endLiveNotification(request);
+  t.true(post.calledWith(`${API}/live_notifications/end`, request));
+});
+
+test('#getLiveNotification: gets the status and validates', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.throws(() => t.context.client.getLiveNotification(''), { message: 'instanceId is required' });
+  t.throws(() => (t.context.client.getLiveNotification as any)(undefined), { message: 'instanceId is required' });
+  t.context.client.getLiveNotification('01JEXAMPLE0000000000000000');
+  t.true(get.calledWith(`${API}/live_notifications/01JEXAMPLE0000000000000000`));
+  t.context.client.getLiveNotification('a/b');
+  t.true(get.calledWith(`${API}/live_notifications/a%2Fb`));
+});
