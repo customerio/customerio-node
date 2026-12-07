@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.10.0](https://github.com/customerio/customerio-node/compare/v5.9.0...v5.10.0) (2026-12-07)
+
+
+### Features
+
+* **api:** accept phone numbers on triggerBroadcast ([#290](https://github.com/customerio/customerio-node/issues/290)) ([394f93f](https://github.com/customerio/customerio-node/commit/394f93fc7260be8ca41bded851483679ec040f69))
+
 ## [5.9.0](https://github.com/customerio/customerio-node/compare/v5.8.0...v5.9.0) (2026-12-04)
 
 
