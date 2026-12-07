@@ -2579,6 +2579,19 @@ test('#getCollectionRows: reads a page with its next cursor, and rows by key', a
   t.deepEqual([...byKey], [{ sku: 'B,200' }]);
 });
 
+test('#getCollectionRows: reads a page reply with no rows as no rows', async (t) => {
+  const getText = sinon.stub(t.context.client.request, 'getText');
+  getText.onCall(0).resolves('{"rows":[]}');
+  getText.onCall(1).resolves('{}');
+  getText.onCall(2).resolves('null');
+
+  for (let call = 0; call < 3; call++) {
+    const rows = await t.context.client.getCollectionRows(9, { keys: ['missing'] });
+    t.deepEqual([...rows], []);
+    t.is(rows.next_cursor, undefined);
+  }
+});
+
 test('#getCollectionRows: rejects a page reply that is not JSON', async (t) => {
   sinon.stub(t.context.client.request, 'getText').resolves('<html>bad gateway</html>');
 
