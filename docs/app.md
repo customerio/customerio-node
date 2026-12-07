@@ -2546,3 +2546,71 @@ List the Customer.io egress IP addresses (for allowlisting).
 ```javascript
 api.getIpAddresses();
 ```
+
+## Audit logs
+
+Read what changed in your workspace and account. Entries include the IP address of each change and the email address of each team member named, and results cover the audit log history your plan includes. Each list returns `{ data, users, service_accounts, pagination }`: pass `pagination.next_cursor` as `cursor` to get the next page. It is `0` on the last page, which can still hold entries.
+
+### api.listAuditLogs(options)
+
+List the audit log of the workspace your key belongs to, newest first. On large workspaces, filter by `object_type` and page with `cursor` rather than raising `limit`.
+
+```javascript
+const { data, pagination } = await api.listAuditLogs({ object_type: "Segment", limit: 50 });
+const next = await api.listAuditLogs({ object_type: "Segment", limit: 50, cursor: pagination.next_cursor });
+```
+
+To poll for new entries, use `sort_order: "asc"` and pass the `id` of the last entry you received as `cursor`.
+
+#### Options
+
+- **options**: Object (optional)
+  - _limit_: Number of entries, up to 100 (default 20)
+  - _sort_order_: `"desc"` (default) or `"asc"`
+  - _cursor_: An entry `id`; returns entries after it (`asc`) or before it (`desc`)
+  - _user_id_ / _service_account_id_: Only actions taken by this team member or service account
+  - _ip_addr_: Only entries from IP addresses that start with this value
+  - _start_time_ / _end_time_: RFC 3339 time bounds, like `"2026-11-01T00:00:00Z"`
+  - _object_type_: Only one kind of object, as named in each entry's `object_type` (e.g. `"Segment"`)
+  - _object_id_: Only one object (requires `object_type`)
+  - _action_: `"created"` / `"updated"` / `"deleted"` (requires `object_type` or `object_id`)
+  - _attribute_name_: Only entries where this field changed (requires `object_type` or `object_id`)
+  - _campaign_id_: Only the actions in one automation (requires `object_type: "CampaignAction"`)
+  - _campaign_type_: `"triggered_broadcast"` or `"exclude_triggered_broadcast"` (requires `object_type: "Campaign"`)
+
+### api.getAuditLog(auditLogId)
+
+Get one workspace audit log entry. For an update, it includes the fields that changed in `changed_from` and `changed_to`.
+
+```javascript
+api.getAuditLog(1234);
+```
+
+#### Options
+
+- **auditLogId**: The entry's `id` (required)
+
+### api.listAccountAuditLogs(options)
+
+List the account-wide audit log: sign-ins and failed sign-ins, team members, roles, API keys and SSO settings. This needs an [audit log key](https://docs.customer.io/accounts/audit-logs/#get-audit-logs-through-the-api), and works only while the team member who created it is an account admin. Other App API keys get a `403`.
+
+```javascript
+const auditApi = new APIClient(auditLogKey, { region: RegionUS });
+auditApi.listAccountAuditLogs({ object_type: "FailedLogin" });
+```
+
+#### Options
+
+- **options**: Object (optional) — the same as `listAuditLogs` without `campaign_id` and `campaign_type`
+
+### api.getAccountAuditLog(auditLogId)
+
+Get one account audit log entry. Needs an audit log key, like `listAccountAuditLogs`.
+
+```javascript
+auditApi.getAccountAuditLog(1234);
+```
+
+#### Options
+
+- **auditLogId**: The entry's `id` (required)

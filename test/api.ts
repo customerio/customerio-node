@@ -3016,3 +3016,87 @@ test('#getIpAddresses: gets the ip_addresses endpoint', (t) => {
   t.context.client.getIpAddresses();
   t.true(get.calledWith(`${API}/info/ip_addresses`));
 });
+
+// Audit logs
+
+test('#listAuditLogs: gets the audit_logs endpoint with no query by default', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.listAuditLogs();
+  t.true(get.calledWith(`${API}/audit_logs`));
+});
+
+test('#listAuditLogs: forwards filters and pagination', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.listAuditLogs({
+    limit: 50,
+    sort_order: 'asc',
+    cursor: 1234,
+    user_id: 7,
+    service_account_id: 8,
+    ip_addr: '10.0.',
+    start_time: '2026-11-01T00:00:00Z',
+    end_time: '2026-11-30T23:59:59Z',
+    object_type: 'CampaignAction',
+    object_id: '42',
+    action: 'updated',
+    attribute_name: 'name',
+    campaign_id: 3,
+  });
+  t.true(
+    get.calledWith(
+      `${API}/audit_logs?limit=50&sort_order=asc&cursor=1234&user_id=7&service_account_id=8&ip_addr=10.0.` +
+        '&start_time=2026-11-01T00%3A00%3A00Z&end_time=2026-11-30T23%3A59%3A59Z&object_type=CampaignAction' +
+        '&object_id=42&action=updated&attribute_name=name&campaign_id=3',
+    ),
+  );
+});
+
+test('#listAuditLogs: forwards campaign_type', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.listAuditLogs({ object_type: 'Campaign', campaign_type: 'triggered_broadcast' });
+  t.true(get.calledWith(`${API}/audit_logs?object_type=Campaign&campaign_type=triggered_broadcast`));
+});
+
+test('#getAuditLog: gets a single entry and validates', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.throws(() => t.context.client.getAuditLog(''), { message: 'auditLogId is required' });
+  t.context.client.getAuditLog(1234);
+  t.true(get.calledWith(`${API}/audit_logs/1234`));
+});
+
+test('#listAccountAuditLogs: gets the account audit_logs endpoint with no query by default', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.listAccountAuditLogs();
+  t.true(get.calledWith(`${API}/account/audit_logs`));
+});
+
+test('#listAccountAuditLogs: forwards filters and pagination', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.listAccountAuditLogs({
+    limit: 10,
+    sort_order: 'desc',
+    cursor: 99,
+    object_type: 'FailedLogin',
+    action: 'created',
+    start_time: '2026-11-01T00:00:00Z',
+  });
+  t.true(
+    get.calledWith(
+      `${API}/account/audit_logs?limit=10&sort_order=desc&cursor=99&start_time=2026-11-01T00%3A00%3A00Z` +
+        '&object_type=FailedLogin&action=created',
+    ),
+  );
+});
+
+test('#listAccountAuditLogs: does not send the workspace-only campaign filters', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.listAccountAuditLogs({ campaign_id: 3, campaign_type: 'triggered_broadcast' } as any);
+  t.true(get.calledWith(`${API}/account/audit_logs`));
+});
+
+test('#getAccountAuditLog: gets a single account entry and validates', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.throws(() => t.context.client.getAccountAuditLog(''), { message: 'auditLogId is required' });
+  t.context.client.getAccountAuditLog('1234');
+  t.true(get.calledWith(`${API}/account/audit_logs/1234`));
+});
