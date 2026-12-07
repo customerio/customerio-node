@@ -2368,7 +2368,7 @@ api.getSenderIdentities({ limit: 50, sort: "asc" });
 
 #### Options
 
-- **options**: Object (optional) — `start`, `limit`, `sort` ("asc" / "desc"), `hidden` (omit for all, `true`/`false` to filter)
+- **options**: Object (optional) — `start`, `limit`, `sort` ("asc" / "desc"), `hidden` (`true` for only hidden senders, `false` for only visible ones, omit for all)
 
 ### api.getSenderIdentity(senderId)
 
@@ -2384,7 +2384,13 @@ api.getSenderIdentity(12);
 
 ### api.getSenderIdentityUsedBy(senderId)
 
-List the campaigns and newsletters that use a sender identity.
+List the campaign and newsletter messages that use a sender identity. Returns `{ campaigns, sent_newsletters, draft_newsletters }`:
+
+- `campaigns`: one id per campaign message that uses the sender. These identify messages, not campaigns: they are not campaign ids, and not the action ids [`getCampaignActions`](#apigetcampaignactionscampaignid-options) returns.
+- `sent_newsletters`: the content ids (a newsletter's `content_ids`) of sent newsletters' variants that used the sender.
+- `draft_newsletters`: the content ids of draft newsletters' variants that use it.
+
+A list is `null` when nothing of that kind uses the sender. The API responds `404` both for a sender that doesn't exist and for one that no campaign or newsletter message uses.
 
 ```javascript
 api.getSenderIdentityUsedBy(12);

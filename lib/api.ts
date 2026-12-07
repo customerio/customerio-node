@@ -720,7 +720,10 @@ export type SnippetInput = {
 export type SenderIdentitiesOptions = PaginationOptions & {
   /** Sort direction. Defaults to `asc`. */
   sort?: SortDirection;
-  /** Filter by hidden status. Omit to return all; `true`/`false` to filter. */
+  /**
+   * Filter by hidden status: `true` returns only hidden senders, `false` only
+   * visible ones. Omit to return all.
+   */
   hidden?: boolean;
 };
 
@@ -4614,7 +4617,20 @@ export class APIClient {
   }
 
   /**
-   * List the campaigns and newsletters that use a sender identity.
+   * List the campaign and newsletter messages that use a sender identity.
+   *
+   * - `campaigns` holds one id per campaign message that uses the sender. These
+   *   identify messages, not campaigns: they are not campaign ids, and not the
+   *   action ids {@link APIClient.getCampaignActions} returns.
+   * - `sent_newsletters` holds the content ids (a newsletter's `content_ids`,
+   *   the variant ids {@link APIClient.getNewsletterContents} returns) of sent
+   *   newsletters' variants that used the sender.
+   * - `draft_newsletters` holds the content ids of draft newsletters' variants
+   *   that use it.
+   *
+   * A list is `null` when nothing of that kind uses the sender. The API responds
+   * `404` (a {@link CustomerIORequestError}) both for a sender that doesn't
+   * exist and for one that no campaign or newsletter message uses.
    *
    * @param senderId The sender identity's numeric id.
    * @returns The parsed JSON response body (`{ campaigns, sent_newsletters, draft_newsletters }`).
