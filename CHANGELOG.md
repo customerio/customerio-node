@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.10.1](https://github.com/customerio/customerio-node/compare/v5.10.0...v5.10.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **api:** add getCollectionRows to read collections with more than one row ([#293](https://github.com/customerio/customerio-node/issues/293)) ([2249230](https://github.com/customerio/customerio-node/commit/2249230ffa5f2a3249abdbc3ad79699cfb5b1ef7))
+
 ## [5.10.0](https://github.com/customerio/customerio-node/compare/v5.9.0...v5.10.0) (2026-12-07)
 
 
