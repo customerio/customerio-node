@@ -73,7 +73,7 @@ pipelines.track({
 });
 ```
 
-At least one of `userId` or `anonymousId` is required. `event` is required.
+`event` is required, along with at least one of `userId`, `anonymousId` or `groupId`.
 
 ### pipelines.page(payload)
 
@@ -110,7 +110,7 @@ pipelines.group({
 });
 ```
 
-`groupId` is required, along with at least one of `userId` or `anonymousId`.
+`groupId` is required. Add `userId` or `anonymousId` to associate a person with the group; without one, the call only creates or updates the group.
 
 ### pipelines.alias(payload)
 
@@ -123,7 +123,7 @@ pipelines.alias({
 });
 ```
 
-Both `userId` and `previousId` are required.
+`previousId` is required, along with one of `userId` or `anonymousId`.
 
 ### pipelines.batch(items)
 
@@ -137,3 +137,5 @@ pipelines.batch([
 ```
 
 Each item is enveloped (auto-filled `messageId`, `timestamp`, `context.library`) before sending.
+
+Before anything is sent, each item is checked with the same rules as the call its `type` names. A failing item throws a `MissingParamError` that names it, e.g. `items[2].groupId is required`, and no request is made. An item with no `type` throws `items[2].type is required`, and one with any other `type` throws an `Error` naming the six accepted types.

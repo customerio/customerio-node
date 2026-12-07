@@ -16,6 +16,61 @@ import type {
   TrackPayload,
 } from './pipelines/payloads';
 
+// The fields the identity checks read. Typed loosely so the same rule set
+// covers a single call's payload and a batch item of any `type`.
+type CheckedFields = {
+  userId?: string | number;
+  anonymousId?: string | number;
+  groupId?: string | number;
+  event?: string;
+  previousId?: string | number;
+};
+
+// `prefix` names the batch item (`items[2].`) and is empty for a single call.
+type Check = (payload: CheckedFields | undefined, prefix?: string) => void;
+
+// identify, page and screen: a person id.
+const checkPerson: Check = (payload, prefix = '') => {
+  if (isEmpty(payload?.userId) && isEmpty(payload?.anonymousId)) {
+    throw new MissingParamError(`${prefix}userId or anonymousId`);
+  }
+};
+
+// track: a person id or a group id, and an event name.
+const checkTrack: Check = (payload, prefix = '') => {
+  if (isEmpty(payload?.userId) && isEmpty(payload?.anonymousId) && isEmpty(payload?.groupId)) {
+    throw new MissingParamError(`${prefix}userId, anonymousId or groupId`);
+  }
+  if (isEmpty(payload?.event)) {
+    throw new MissingParamError(`${prefix}event`);
+  }
+};
+
+// group: a group id.
+const checkGroup: Check = (payload, prefix = '') => {
+  if (isEmpty(payload?.groupId)) {
+    throw new MissingParamError(`${prefix}groupId`);
+  }
+};
+
+// alias: a person id and the previous id it merges.
+const checkAlias: Check = (payload, prefix = '') => {
+  checkPerson(payload, prefix);
+  if (isEmpty(payload?.previousId)) {
+    throw new MissingParamError(`${prefix}previousId`);
+  }
+};
+
+// A batch item gets the check of the call its `type` names.
+const batchChecks = new Map<string, Check>([
+  ['identify', checkPerson],
+  ['track', checkTrack],
+  ['page', checkPerson],
+  ['screen', checkPerson],
+  ['group', checkGroup],
+  ['alias', checkAlias],
+]);
+
 export type PipelinesDefaults = RequestDefaults & {
   region: Region;
   /**
@@ -158,27 +213,22 @@ export class PipelinesClient {
    * @throws {MissingParamError} If neither `userId` nor `anonymousId` is present.
    */
   identify(payload: IdentifyPayload) {
-    if (isEmpty(payload?.userId) && isEmpty(payload?.anonymousId)) {
-      throw new MissingParamError('userId or anonymousId');
-    }
+    checkPerson(payload);
     return this.request.post(`${this.pipelinesRoot}/identify`, this.envelope(payload));
   }
 
   /**
-   * Record an event for a person.
+   * Record an event for a person or a group.
    *
-   * @param payload Track payload. Must include `userId` or `anonymousId` and a
-   *   non-empty `event` name; `properties` carries event attributes.
+   * @param payload Track payload. Must include a non-empty `event` name and at
+   *   least one of `userId`, `anonymousId` or `groupId`; `properties` carries
+   *   event attributes.
    * @returns The parsed JSON response body.
-   * @throws {MissingParamError} If `userId`/`anonymousId` or `event` is missing.
+   * @throws {MissingParamError} If none of `userId`, `anonymousId` or `groupId`
+   *   is present, or `event` is missing.
    */
   track(payload: TrackPayload) {
-    if (isEmpty(payload?.userId) && isEmpty(payload?.anonymousId)) {
-      throw new MissingParamError('userId or anonymousId');
-    }
-    if (isEmpty(payload?.event)) {
-      throw new MissingParamError('event');
-    }
+    checkTrack(payload);
     return this.request.post(`${this.pipelinesRoot}/track`, this.envelope(payload));
   }
 
@@ -191,9 +241,7 @@ export class PipelinesClient {
    * @throws {MissingParamError} If neither `userId` nor `anonymousId` is present.
    */
   page(payload: PagePayload) {
-    if (isEmpty(payload?.userId) && isEmpty(payload?.anonymousId)) {
-      throw new MissingParamError('userId or anonymousId');
-    }
+    checkPerson(payload);
     return this.request.post(`${this.pipelinesRoot}/page`, this.envelope(payload));
   }
 
@@ -206,44 +254,37 @@ export class PipelinesClient {
    * @throws {MissingParamError} If neither `userId` nor `anonymousId` is present.
    */
   screen(payload: ScreenPayload) {
-    if (isEmpty(payload?.userId) && isEmpty(payload?.anonymousId)) {
-      throw new MissingParamError('userId or anonymousId');
-    }
+    checkPerson(payload);
     return this.request.post(`${this.pipelinesRoot}/screen`, this.envelope(payload));
   }
 
   /**
-   * Associate a person with a group (e.g. an account or organization).
+   * Create or update a group (e.g. an account or organization), optionally
+   * associating a person with it.
    *
-   * @param payload Group payload. Must include `userId` or `anonymousId` and a
-   *   non-empty `groupId`; `traits` carries group attributes.
+   * @param payload Group payload. Must include a non-empty `groupId`; `traits`
+   *   carries group attributes. Add `userId` or `anonymousId` to associate a
+   *   person with the group; without one, the call only creates or updates the group.
    * @returns The parsed JSON response body.
-   * @throws {MissingParamError} If `userId`/`anonymousId` or `groupId` is missing.
+   * @throws {MissingParamError} If `groupId` is missing.
    */
   group(payload: GroupPayload) {
-    if (isEmpty(payload?.userId) && isEmpty(payload?.anonymousId)) {
-      throw new MissingParamError('userId or anonymousId');
-    }
-    if (isEmpty(payload?.groupId)) {
-      throw new MissingParamError('groupId');
-    }
+    checkGroup(payload);
     return this.request.post(`${this.pipelinesRoot}/group`, this.envelope(payload));
   }
 
   /**
-   * Merge two identities by aliasing a previous id to a user id.
+   * Merge two identities by aliasing a previous id to a user id or an
+   * anonymous id.
    *
-   * @param payload Alias payload. Must include both `userId` and `previousId`.
+   * @param payload Alias payload. Must include `previousId` and one of `userId`
+   *   or `anonymousId`.
    * @returns The parsed JSON response body.
-   * @throws {MissingParamError} If `userId` or `previousId` is missing.
+   * @throws {MissingParamError} If neither `userId` nor `anonymousId` is
+   *   present, or `previousId` is missing.
    */
   alias(payload: AliasPayload) {
-    if (isEmpty(payload?.userId)) {
-      throw new MissingParamError('userId');
-    }
-    if (isEmpty(payload?.previousId)) {
-      throw new MissingParamError('previousId');
-    }
+    checkAlias(payload);
     return this.request.post(`${this.pipelinesRoot}/alias`, this.envelope(payload));
   }
 
@@ -252,14 +293,31 @@ export class PipelinesClient {
    * discriminator (`identify`, `track`, `page`, `screen`, `group`, or `alias`)
    * and is enveloped (auto-filled `messageId`/`timestamp`/`context`) individually.
    *
+   * Every item is checked before anything is sent, with the same rules as the
+   * call its `type` names (e.g. a `group` item needs `groupId`). The error names
+   * the item: `items[2].groupId is required`.
+   *
    * @param items A non-empty array of {@link BatchItem} entries.
    * @returns The parsed JSON response body.
-   * @throws {MissingParamError} If `items` is not a non-empty array.
+   * @throws {MissingParamError} If `items` is not a non-empty array, an item has
+   *   no `type`, or an item is missing a field its call requires.
+   * @throws {Error} If an item's `type` is not one of the six above.
    */
   batch(items: BatchItem[]) {
     if (!Array.isArray(items) || items.length === 0) {
       throw new MissingParamError('items');
     }
+    items.forEach((item, index) => {
+      const prefix = `items[${index}].`;
+      if (isEmpty(item?.type)) {
+        throw new MissingParamError(`${prefix}type`);
+      }
+      const check = batchChecks.get(item.type);
+      if (!check) {
+        throw new Error(`${prefix}type must be one of identify, track, page, screen, group or alias`);
+      }
+      check(item, prefix);
+    });
     const batch = items.map((item) => ({ ...this.envelope(item), type: item.type }));
     return this.request.post(`${this.pipelinesRoot}/batch`, { batch });
   }
