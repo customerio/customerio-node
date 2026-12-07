@@ -1943,12 +1943,35 @@ api.getCollectionContent(9, { cursor: "MS40NTg3", limit: 500 });
 api.getCollectionContent(9, { keys: ["A-100", "A-101"] });
 ```
 
-Without `options`, the API returns the whole collection as newline-delimited JSON, which parses as JSON only when the collection holds at most one row. Page through larger collections instead. The API responds `409` when the collection's rows were replaced since you read the `cursor`: start again without one.
+Without `options`, the API returns the whole collection as newline-delimited JSON, which parses as JSON only when the collection holds at most one row. For a collection with more than one row, use [`getCollectionRows`](#apigetcollectionrowscollectionid-options), which takes the same options. The API responds `409` when the collection's rows were replaced since you read the `cursor`: start again without one.
 
 #### Options
 
 - **collectionId**: The collection's numeric id (required)
 - **options**: Object (optional)
+  - _keys_: An array of row keys. Rows come back in the order of your keys; keys that match no row are left out. When set, the API ignores `cursor` and `limit`. An empty array throws a `MissingParamError` instead of sending a request.
+  - _limit_: Rows per page, 1–1000 (default 1000). A page holds up to 4 MB, so it can hold fewer rows.
+  - _cursor_: The `next_cursor` from the previous page
+
+### api.getCollectionRows(collectionId[, options])
+
+Get a collection's rows as an array. Without `options`, it reads the whole collection one line at a time, so it works for any number of rows; an empty collection gives `[]`. The API responds `400` when the collection is too large to return whole: page through it instead.
+
+```javascript
+const rows = await api.getCollectionRows(9);
+
+const page = await api.getCollectionRows(9, { limit: 500 });
+const next = await api.getCollectionRows(9, { cursor: page.next_cursor, limit: 500 });
+
+const some = await api.getCollectionRows(9, { keys: ["A-100", "A-101"] });
+```
+
+When you ask for a page, the array's `next_cursor` property holds the `cursor` for the next page. It's absent on the last page, on reads by key and on whole reads. Copying the rows into a new array or into JSON leaves it out.
+
+#### Options
+
+- **collectionId**: The collection's numeric id (required)
+- **options**: Object (optional), the same as `getCollectionContent`'s
   - _keys_: An array of row keys. Rows come back in the order of your keys; keys that match no row are left out. When set, the API ignores `cursor` and `limit`. An empty array throws a `MissingParamError` instead of sending a request.
   - _limit_: Rows per page, 1–1000 (default 1000). A page holds up to 4 MB, so it can hold fewer rows.
   - _cursor_: The `next_cursor` from the previous page

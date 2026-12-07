@@ -579,6 +579,14 @@ export type CollectionContentOptions = {
   limit?: number;
 };
 
+/**
+ * The rows {@link APIClient.getCollectionRows} reads, in collection order (or in the order of
+ * `keys`). When the read asked for a page (`cursor` or `limit`), `next_cursor` holds the
+ * `cursor` for the next page; it's absent on the last page, on reads by key and on whole reads.
+ * It's a property of the array, so copying the rows into a new array or into JSON leaves it out.
+ */
+export type CollectionRows = CollectionRow[] & { next_cursor?: string };
+
 /** Options for {@link APIClient.getCollectionSyncRejects}. */
 export type CollectionSyncRejectsOptions = {
   /** The `next_cursor` from the previous page. Leave it out to read the first page. */
@@ -868,6 +876,45 @@ export type BroadcastTriggerOptions = {
    * limits. See {@link BroadcastTriggerFilter}.
    */
   filter?: BroadcastTriggerFilter;
+};
+
+// A whole collection comes back as one JSON row per line. An empty one comes
+// back empty or as `null`.
+const parseCollectionLines = (body: string): CollectionRows => {
+  const rows: CollectionRows = [];
+
+  body.split('\n').forEach((line, index) => {
+    if (line.trim() === '') {
+      return;
+    }
+
+    try {
+      rows.push(JSON.parse(line));
+    } catch (error) {
+      throw new Error(`Unable to parse collection row on line ${index + 1}. Error: ${error}`);
+    }
+  });
+
+  return rows.length === 1 && rows[0] === null ? [] : rows;
+};
+
+// A page by key or cursor comes back as `{ rows, next_cursor? }`.
+const parseCollectionPage = (body: string): CollectionRows => {
+  let page: { rows?: CollectionRow[] | null; next_cursor?: string };
+
+  try {
+    page = JSON.parse(body);
+  } catch (error) {
+    throw new Error(`Unable to parse JSON. Error: ${error} \nBody:\n ${body}`);
+  }
+
+  const rows: CollectionRows = [...(page?.rows ?? [])];
+
+  if (page?.next_cursor) {
+    rows.next_cursor = page.next_cursor;
+  }
+
+  return rows;
 };
 
 const BROADCAST_TRIGGER_OPTION_FIELDS = ['scheduled_at', 'expires_after', 'rate_limit', 'filter'] as const;
@@ -3805,6 +3852,9 @@ export class APIClient {
    * `400` when the collection is too large to return whole. Page through larger collections
    * with `options.limit` and `options.cursor`.
    *
+   * For a collection with more than one row, use {@link APIClient.getCollectionRows}: it takes
+   * the same options and reads the whole collection one line at a time.
+   *
    * @param collectionId The collection's numeric id.
    * @param options Optional rows by key or page. See {@link CollectionContentOptions}.
    * @returns The parsed JSON response body: `{ rows: [...], next_cursor? }` when `options` asks
@@ -3817,6 +3867,46 @@ export class APIClient {
       throw new MissingParamError('collectionId');
     }
 
+    const query = this.collectionContentQuery(options);
+
+    return this.request.get(`${this.apiRoot}/collections/${encodeURIComponent(collectionId)}/content${query}`);
+  }
+
+  /**
+   * Get a collection's rows as an array, whatever the collection's size.
+   *
+   * Without `options`, it reads the whole collection, which the API returns as newline-delimited
+   * JSON, one row per line, and parses each line as a row. An empty collection gives `[]`. The
+   * API responds `400` when the collection is too large to return whole: page through it with
+   * `options.limit` and `options.cursor` instead.
+   *
+   * Pass `options.keys` to read specific rows by key, or `options.cursor` / `options.limit` to
+   * read one page of rows, as with {@link APIClient.getCollectionContent}. A page's `next_cursor`
+   * is on the returned array; pass it as `cursor` to read the next page. The API responds `409`
+   * when the collection's rows were replaced since the cursor was read (start again without
+   * one), and `422` for `keys` when the collection has no key field.
+   *
+   * @param collectionId The collection's numeric id.
+   * @param options Optional rows by key or page. See {@link CollectionContentOptions}.
+   * @returns The rows. See {@link CollectionRows}.
+   * @throws {MissingParamError} If `collectionId` is empty, or `options.keys` is set but holds no
+   *   non-empty key.
+   */
+  getCollectionRows(collectionId: string | number, options: CollectionContentOptions = {}): Promise<CollectionRows> {
+    if (isEmpty(collectionId)) {
+      throw new MissingParamError('collectionId');
+    }
+
+    const query = this.collectionContentQuery(options);
+
+    return this.request
+      .getText(`${this.apiRoot}/collections/${encodeURIComponent(collectionId)}/content${query}`)
+      .then((body) => (query ? parseCollectionPage(body) : parseCollectionLines(body)));
+  }
+
+  // Any parameter turns the read into a page by key or cursor, answered as
+  // one JSON object instead of the whole collection.
+  private collectionContentQuery(options: CollectionContentOptions) {
     // Each key is its own `keys` parameter: the API splits a lone `keys`
     // value on commas but reads repeated ones whole.
     const params = (options.keys ?? []).filter((key) => key !== '').map((key) => `keys=${encodeURIComponent(key)}`);
@@ -3832,9 +3922,7 @@ export class APIClient {
       params.push(page.slice(1));
     }
 
-    const query = params.length > 0 ? `?${params.join('&')}` : '';
-
-    return this.request.get(`${this.apiRoot}/collections/${encodeURIComponent(collectionId)}/content${query}`);
+    return params.length > 0 ? `?${params.join('&')}` : '';
   }
 
   /**

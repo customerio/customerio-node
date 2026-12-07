@@ -440,6 +440,7 @@ liveTest('collection create -> read -> content -> delete round-trip', async (t) 
   if (collectionId !== undefined) {
     await api!.getCollection(collectionId).catch(() => undefined);
     await api!.getCollectionContent(collectionId).catch(() => undefined);
+    await api!.getCollectionRows(collectionId).catch(() => undefined);
     await api!.updateCollection(collectionId, { name: `sdk-live-${customerId}-renamed` }).catch(() => undefined);
     await api!.updateCollectionContent(collectionId, [{ tier: 'free', price: 0 }]).catch(() => undefined);
     await api!.deleteCollection(collectionId).catch(() => undefined);

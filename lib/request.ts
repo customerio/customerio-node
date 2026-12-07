@@ -177,7 +177,27 @@ export default class CIORequest {
     return { method, uri, headers, body: form };
   }
 
-  private async execute({ uri, body, method, headers }: RequestHandlerOptions): Promise<Record<string, any>> {
+  private async execute(options: RequestHandlerOptions): Promise<Record<string, any>> {
+    const responseBody = await this.executeText(options);
+    let json: Record<string, any> = {};
+
+    try {
+      if (responseBody && responseBody.length) {
+        json = JSON.parse(responseBody);
+      }
+    } catch (error) {
+      throw new Error(`Unable to parse JSON. Error: ${error} \nBody:\n ${responseBody}`);
+    }
+
+    return json;
+  }
+
+  /**
+   * Send the request and resolve with the raw body of a `2xx` response. A
+   * non-`2xx` response rejects with a {@link CustomerIORequestError}, its body
+   * parsed as JSON where it can be.
+   */
+  private async executeText({ uri, body, method, headers }: RequestHandlerOptions): Promise<string> {
     // Network failures and timeouts surface as native fetch errors:
     //   - DNS / refused / reset → `TypeError("fetch failed")` with the underlying
     //     SystemError (carrying `.code`) on `.cause`.
@@ -226,28 +246,25 @@ export default class CIORequest {
         // No need to do anything if the URL is malformed or relative
       }
 
-      return this.execute({ uri: newURI, body, method, headers: redirectHeaders });
+      return this.executeText({ uri: newURI, body, method, headers: redirectHeaders });
     }
 
     const responseBody = await response.text();
-    const succeeded = statusCode >= 200 && statusCode < 300;
+
+    if (statusCode >= 200 && statusCode < 300) {
+      return responseBody;
+    }
+
     let json: Record<string, any> | null = {};
 
     try {
       if (responseBody && responseBody.length) {
         json = JSON.parse(responseBody);
       }
-    } catch (error) {
-      if (succeeded) {
-        throw new Error(`Unable to parse JSON. Error: ${error} \nBody:\n ${responseBody}`);
-      }
+    } catch {
       // A proxy or load balancer in front of the API can answer an error with
       // plain text or HTML. Keep the status, so a 5xx is still retried.
       json = null;
-    }
-
-    if (succeeded) {
-      return json as Record<string, any>;
     }
 
     const responseLike = {
@@ -265,13 +282,30 @@ export default class CIORequest {
     /** @internal */ attempt = 0,
     /** @internal */ totalBackoff = 0,
   ): Promise<Record<string, any>> {
+    return this.withRetries(options, (attemptOptions) => this.execute(attemptOptions), attempt, totalBackoff);
+  }
+
+  /**
+   * Like {@link handler}, with the same retries, but resolves with the raw
+   * response body instead of parsing it as one JSON document.
+   */
+  textHandler(options: RequestHandlerOptions): Promise<string> {
+    return this.withRetries(options, (attemptOptions) => this.executeText(attemptOptions));
+  }
+
+  private async withRetries<T>(
+    options: RequestHandlerOptions,
+    send: (attemptOptions: RequestHandlerOptions) => Promise<T>,
+    attempt = 0,
+    totalBackoff = 0,
+  ): Promise<T> {
     // Tag retries so the server (and our own logs) can tell an original
     // request apart from a replay. The first attempt is left untouched.
     const attemptOptions =
       attempt === 0 ? options : { ...options, headers: { ...options.headers, [RETRY_COUNT_HEADER]: attempt } };
 
     try {
-      return await this.execute(attemptOptions);
+      return await send(attemptOptions);
     } catch (error) {
       if (attempt >= this.retry.maxRetries || !this.isRetryable(error)) {
         throw error;
@@ -286,7 +320,7 @@ export default class CIORequest {
       }
 
       await this.sleep(delay);
-      return this.handler(options, attempt + 1, totalBackoff + delay);
+      return this.withRetries(options, send, attempt + 1, totalBackoff + delay);
     }
   }
 
@@ -358,6 +392,11 @@ export default class CIORequest {
 
   get(uri: string) {
     return this.handler(this.options(uri, 'GET'));
+  }
+
+  /** GET `uri` and resolve with the raw response body, unparsed. */
+  getText(uri: string) {
+    return this.textHandler(this.options(uri, 'GET'));
   }
 
   put(uri: string, data: RequestData = {}) {
