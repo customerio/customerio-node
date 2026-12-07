@@ -865,10 +865,11 @@ export type AuditLogsOptions = AccountAuditLogsOptions & {
 export type LiveNotificationPlatform = 'ios' | 'android';
 
 /**
- * The person to start a live notification for: exactly one of `id`, `email` or `phone`. The
- * person must already exist; anonymous profiles can't be targeted.
+ * The person to start a live notification for: exactly one of `id`, `email`, `phone` or
+ * `internal`. `internal` is the person's `cio_id` without the `cio_` prefix; the API answers `400`
+ * for a prefixed value. The person must already exist; anonymous profiles can't be targeted.
  */
-export type LiveNotificationIdentifiers = { id: string } | { email: string } | { phone: string };
+export type LiveNotificationIdentifiers = { id: string } | { email: string } | { phone: string } | { internal: string };
 
 /** The alert shown with a live notification start, update or end. */
 export type LiveNotificationAlert = {
