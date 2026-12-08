@@ -816,6 +816,48 @@ export type DataIndexEvent = {
   description?: string;
 };
 
+/** A kind of change, for filtering audit log entries with `action`. */
+export type AuditLogAction = 'created' | 'updated' | 'deleted';
+
+/** Options for {@link APIClient.listAccountAuditLogs}. Also accepted by {@link APIClient.listAuditLogs}. */
+export type AccountAuditLogsOptions = {
+  /** The number of entries to return, up to 100. Defaults to 20. */
+  limit?: number;
+  /** `desc` (default) returns the newest entries first. Use `asc` with `cursor` to poll for new entries. */
+  sort_order?: SortDirection;
+  /**
+   * An audit log entry `id`: returns the entries after it with `sort_order: 'asc'`, or before it
+   * with `desc`. Pass `pagination.next_cursor` from the previous page to get the next one.
+   */
+  cursor?: number;
+  /** Only entries for actions taken by this team member. */
+  user_id?: number;
+  /** Only entries for actions taken by this service account. */
+  service_account_id?: number;
+  /** Only entries from IP addresses that start with this value. */
+  ip_addr?: string;
+  /** Only entries at or after this time, in RFC 3339 format (e.g. `2026-11-01T00:00:00Z`). */
+  start_time?: string;
+  /** Only entries at or before this time, in RFC 3339 format. */
+  end_time?: string;
+  /** Only entries for one kind of object, as named in each entry's `object_type` (e.g. `Segment`). */
+  object_type?: string;
+  /** Only entries for one object. Requires `object_type`. */
+  object_id?: string;
+  /** Only entries for one kind of change. Requires `object_type` or `object_id`. */
+  action?: AuditLogAction;
+  /** Only entries where this field changed. Requires `object_type` or `object_id`. */
+  attribute_name?: string;
+};
+
+/** Options for {@link APIClient.listAuditLogs}. */
+export type AuditLogsOptions = AccountAuditLogsOptions & {
+  /** Only entries for the actions in one automation. Requires `object_type: 'CampaignAction'`. */
+  campaign_id?: number;
+  /** Only API-triggered broadcasts, or everything but them. Requires `object_type: 'Campaign'`. */
+  campaign_type?: 'triggered_broadcast' | 'exclude_triggered_broadcast';
+};
+
 type APIDefaults = RequestDefaults & { region: Region; url?: string; retry?: Partial<RetryOptions> };
 
 type Recipients = Record<string, unknown>;
@@ -4641,6 +4683,89 @@ export class APIClient {
    */
   getIpAddresses() {
     return this.request.get(`${this.apiRoot}/info/ip_addresses`);
+  }
+
+  /**
+   * List the audit log of the workspace your key belongs to: changes to automations, segments,
+   * imports and more, newest first. Results cover the audit log history your plan includes.
+   * On large workspaces, filter by `object_type` and page with `cursor` rather than raising `limit`.
+   *
+   * @param options Optional filters and pagination. See {@link AuditLogsOptions}.
+   * @returns The parsed JSON response body (`{ data: [...], users: [...], service_accounts, pagination: { limit, sort_order, next_cursor } }`).
+   *   `next_cursor` is `0` on the last page, which can still hold entries.
+   */
+  listAuditLogs(options: AuditLogsOptions = {}) {
+    const query = buildQueryString({
+      ...this.auditLogQuery(options),
+      campaign_id: options.campaign_id,
+      campaign_type: options.campaign_type,
+    });
+
+    return this.request.get(`${this.apiRoot}/audit_logs${query}`);
+  }
+
+  /**
+   * Get one audit log entry from the workspace your key belongs to. For an update, the entry
+   * includes the fields that changed (`changed_from` / `changed_to`).
+   *
+   * @param auditLogId The entry's `id`.
+   * @returns The parsed JSON response body (`{ data: {...}, user?, service_account? }`).
+   * @throws {MissingParamError} If `auditLogId` is empty.
+   */
+  getAuditLog(auditLogId: string | number) {
+    if (isEmpty(auditLogId)) {
+      throw new MissingParamError('auditLogId');
+    }
+
+    return this.request.get(`${this.apiRoot}/audit_logs/${encodeURIComponent(auditLogId)}`);
+  }
+
+  /**
+   * List the account-wide audit log: sign-ins and failed sign-ins, team members, roles, API keys
+   * and single sign-on (SSO) settings.
+   *
+   * Needs an audit log key, created by an account admin, and works only while the team member who
+   * created it is still an account admin. Other App API keys get a `403`.
+   *
+   * @param options Optional filters and pagination. See {@link AccountAuditLogsOptions}.
+   * @returns The parsed JSON response body, shaped like {@link APIClient.listAuditLogs}'s.
+   */
+  listAccountAuditLogs(options: AccountAuditLogsOptions = {}) {
+    const query = buildQueryString(this.auditLogQuery(options));
+
+    return this.request.get(`${this.apiRoot}/account/audit_logs${query}`);
+  }
+
+  /**
+   * Get one account audit log entry. Needs an audit log key, like {@link APIClient.listAccountAuditLogs}.
+   *
+   * @param auditLogId The entry's `id`.
+   * @returns The parsed JSON response body (`{ data: {...}, user?, service_account? }`).
+   * @throws {MissingParamError} If `auditLogId` is empty.
+   */
+  getAccountAuditLog(auditLogId: string | number) {
+    if (isEmpty(auditLogId)) {
+      throw new MissingParamError('auditLogId');
+    }
+
+    return this.request.get(`${this.apiRoot}/account/audit_logs/${encodeURIComponent(auditLogId)}`);
+  }
+
+  private auditLogQuery(options: AccountAuditLogsOptions) {
+    return {
+      limit: options.limit,
+      sort_order: options.sort_order,
+      cursor: options.cursor,
+      user_id: options.user_id,
+      service_account_id: options.service_account_id,
+      ip_addr: options.ip_addr,
+      start_time: options.start_time,
+      end_time: options.end_time,
+      object_type: options.object_type,
+      object_id: options.object_id,
+      action: options.action,
+      attribute_name: options.attribute_name,
+    };
   }
 }
 
