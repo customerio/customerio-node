@@ -4,7 +4,7 @@ import sinon from 'sinon';
 import { PipelinesClient } from '../lib/pipelines';
 import { Region, RegionUS, RegionEU } from '../lib/regions';
 import { version } from '../lib/version';
-import type { BatchItem } from '../lib/pipelines/payloads';
+import type { AliasPayload, BatchItem, GroupPayload, TrackPayload } from '../lib/pipelines/payloads';
 
 type TestContext = { client: PipelinesClient };
 
@@ -183,11 +183,22 @@ test('#identify accepts anonymousId-only payloads', (t) => {
   t.is((post.firstCall.args[1] as any).anonymousId, 'anon-1');
 });
 
-test('#track validates userId or anonymousId is required', (t) => {
-  sinon.stub(t.context.client.request, 'post');
+test('#track validates userId, anonymousId or groupId is required', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
   t.throws(() => t.context.client.track({ event: 'Signed Up' } as any), {
-    message: 'userId or anonymousId is required',
+    message: 'userId, anonymousId or groupId is required',
   });
+  t.false(post.called);
+});
+
+test('#track accepts groupId in place of a person id', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.context.client.track({ groupId: 'g1', event: 'Plan Changed' } as unknown as TrackPayload);
+
+  const [url, body] = post.firstCall.args as [string, any];
+  t.is(url, 'https://cdp.customer.io/v1/track');
+  t.is(body.groupId, 'g1');
+  t.is(body.event, 'Plan Changed');
 });
 
 test('#track validates event is required', (t) => {
@@ -227,11 +238,15 @@ test('#screen posts to /screen', (t) => {
   t.is(post.firstCall.args[0], 'https://cdp.customer.io/v1/screen');
 });
 
-test('#group validates userId or anonymousId is required', (t) => {
-  sinon.stub(t.context.client.request, 'post');
-  t.throws(() => t.context.client.group({ groupId: 'g1' } as any), {
-    message: 'userId or anonymousId is required',
-  });
+test('#group accepts groupId-only payloads', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.context.client.group({ groupId: 'g1', traits: { plan: 'enterprise' } } as unknown as GroupPayload);
+
+  const [url, body] = post.firstCall.args as [string, any];
+  t.is(url, 'https://cdp.customer.io/v1/group');
+  t.is(body.groupId, 'g1');
+  t.false('userId' in body);
+  t.false('anonymousId' in body);
 });
 
 test('#group validates groupId is required', (t) => {
@@ -249,9 +264,22 @@ test('#group posts to /group with the groupId and traits', (t) => {
   t.deepEqual(body.traits, { plan: 'enterprise' });
 });
 
-test('#alias validates userId is required', (t) => {
-  sinon.stub(t.context.client.request, 'post');
-  t.throws(() => t.context.client.alias({ previousId: 'p1' } as any), { message: 'userId is required' });
+test('#alias validates userId or anonymousId is required', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.throws(() => t.context.client.alias({ previousId: 'p1' } as any), {
+    message: 'userId or anonymousId is required',
+  });
+  t.false(post.called);
+});
+
+test('#alias accepts anonymousId in place of userId', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.context.client.alias({ anonymousId: 'anon-1', previousId: 'p1' } as unknown as AliasPayload);
+
+  const [url, body] = post.firstCall.args as [string, any];
+  t.is(url, 'https://cdp.customer.io/v1/alias');
+  t.is(body.anonymousId, 'anon-1');
+  t.is(body.previousId, 'p1');
 });
 
 test('#alias validates previousId is required', (t) => {
@@ -303,6 +331,82 @@ test('#batch posts to /batch, envelopes every item, and preserves the type discr
     t.regex(entry.timestamp, ISO_TIMESTAMP_RE, `item ${i} got an auto timestamp`);
     t.deepEqual(entry.context.library, { name: 'customerio-node', version });
   }
+});
+
+test('#batch accepts the identity shapes the single calls accept', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const items = [
+    { type: 'alias', anonymousId: 'anon-1', previousId: 'p1' },
+    { type: 'group', groupId: 'g1' },
+    { type: 'track', groupId: 'g1', event: 'Plan Changed' },
+  ] as unknown as BatchItem[];
+
+  t.context.client.batch(items);
+
+  const [, body] = post.firstCall.args as [string, any];
+  t.deepEqual(
+    body.batch.map((entry: any) => entry.type),
+    ['alias', 'group', 'track'],
+  );
+});
+
+const batchRefusals: Array<[string, unknown[], string]> = [
+  ['an item with no type', [{ userId: 'u1', event: 'X' }], 'items[0].type is required'],
+  ['an item that is not an object', [null], 'items[0].type is required'],
+  [
+    'an identify item with no person id',
+    [{ type: 'identify', traits: {} }],
+    'items[0].userId or anonymousId is required',
+  ],
+  [
+    'a track item with no person or group id',
+    [
+      { type: 'identify', userId: 'u1' },
+      { type: 'track', event: 'X' },
+    ],
+    'items[1].userId, anonymousId or groupId is required',
+  ],
+  ['a track item with no event', [{ type: 'track', groupId: 'g1' }], 'items[0].event is required'],
+  ['a page item with no person id', [{ type: 'page', name: 'Home' }], 'items[0].userId or anonymousId is required'],
+  ['a screen item with no person id', [{ type: 'screen', name: 'Home' }], 'items[0].userId or anonymousId is required'],
+  [
+    'a group item with no groupId',
+    [
+      { type: 'track', userId: 'u1', event: 'X' },
+      { type: 'identify', userId: 'u1' },
+      { type: 'group', userId: 'u1' },
+    ],
+    'items[2].groupId is required',
+  ],
+  [
+    'an alias item with no person id',
+    [{ type: 'alias', previousId: 'p1' }],
+    'items[0].userId or anonymousId is required',
+  ],
+  ['an alias item with no previousId', [{ type: 'alias', anonymousId: 'anon-1' }], 'items[0].previousId is required'],
+];
+
+for (const [name, items, message] of batchRefusals) {
+  test(`#batch refuses ${name} before sending, naming the item`, (t) => {
+    const post = sinon.stub(t.context.client.request, 'post');
+    t.throws(() => t.context.client.batch(items as BatchItem[]), { message });
+    t.false(post.called);
+  });
+}
+
+test('#batch refuses an item with another type before sending, naming the item', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  for (const type of ['record', 'Track']) {
+    t.throws(
+      () =>
+        t.context.client.batch([
+          { type: 'identify', userId: 'u1' },
+          { type, userId: 'u1', event: 'X' },
+        ] as unknown as BatchItem[]),
+      { message: 'items[1].type must be one of identify, track, page, screen, group or alias' },
+    );
+  }
+  t.false(post.called);
 });
 
 test('#batch routes EU traffic to the EU host', (t) => {
