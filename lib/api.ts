@@ -858,6 +858,101 @@ export type AuditLogsOptions = AccountAuditLogsOptions & {
   campaign_type?: 'triggered_broadcast' | 'exclude_triggered_broadcast';
 };
 
+/** The device platforms a live notification can run on. */
+export type LiveNotificationPlatform = 'ios' | 'android';
+
+/**
+ * The person to start a live notification for: exactly one of `id`, `email` or `phone`. The
+ * person must already exist; anonymous profiles can't be targeted.
+ */
+export type LiveNotificationIdentifiers = { id: string } | { email: string } | { phone: string };
+
+/** The alert shown with a live notification start, update or end. */
+export type LiveNotificationAlert = {
+  /** The alert title. */
+  title: string;
+  /** The alert body. */
+  body: string;
+  /** The sound to play. */
+  sound?: string;
+};
+
+/** The push sent with a live notification start, update or end. */
+export type LiveNotificationPushPayload = {
+  /** The alert to show. When present, it needs both a `title` and a `body`. */
+  alert?: LiveNotificationAlert;
+};
+
+/** The activity to start via {@link APIClient.startLiveNotification}. */
+export type StartLiveNotificationInput = {
+  /** The person to start the activity for (required). See {@link LiveNotificationIdentifiers}. */
+  identifiers: LiveNotificationIdentifiers;
+  /**
+   * The reverse-DNS identifier of the activity type, like `io.customer.livenotifications.segments`
+   * (required). It must match a type your app registered with the SDK.
+   */
+  notification_type: string;
+  /**
+   * Static fields used to create the activity, like an order number (required, at least one field).
+   * On iOS they can't change after start. The shape depends on `notification_type`.
+   */
+  attributes: Record<string, any>;
+  /**
+   * The initial dynamic content the device renders (required, at least one field). Send the
+   * complete state on every call. Date fields are epoch seconds.
+   */
+  content_state: Record<string, any>;
+  /** The device token of the device to start the activity on. */
+  device_id?: string;
+  /** The device platform. */
+  platform?: LiveNotificationPlatform;
+  /**
+   * The app to start the activity on: a bundle ID on iOS or a package name on Android. Only matters
+   * when your workspace has more than one app; omit it to target the default app.
+   */
+  app_identifier?: string;
+  /** The alert shown when the activity starts. Required for iOS. */
+  push_payload?: LiveNotificationPushPayload;
+  /** A link to open when the person taps the activity. */
+  deep_link?: string;
+  /**
+   * When the activity expires, as a unix timestamp in seconds, at most 6 hours from now. Omit it
+   * (or send `0`) to expire the activity 6 hours after it starts.
+   */
+  expiration?: number;
+};
+
+/** The new content for a running activity, via {@link APIClient.updateLiveNotification}. */
+export type UpdateLiveNotificationInput = {
+  /** The activity's instance ID, returned when you started it (required). */
+  instance_id: string;
+  /**
+   * The complete new content state. Send every field, not just the ones that changed: partial
+   * updates aren't supported. Date fields are epoch seconds.
+   */
+  content_state: Record<string, any>;
+  /** Static activity fields, for renderers that need them alongside the content state. */
+  attributes?: Record<string, any>;
+  /** The alert to show with the update. Omit it for a silent update. */
+  push_payload?: LiveNotificationPushPayload;
+  /** A link to open when the person taps the activity. */
+  deep_link?: string;
+};
+
+/** The activity to end via {@link APIClient.endLiveNotification}. */
+export type EndLiveNotificationInput = {
+  /** The activity's instance ID, returned when you started it (required). */
+  instance_id: string;
+  /** The final content state to show before the activity ends. Defaults to the last state you sent. */
+  content_state?: Record<string, any>;
+  /** Static activity fields, for renderers that need them alongside the content state. */
+  attributes?: Record<string, any>;
+  /** The alert to show with the end. Omit it for a silent end. */
+  push_payload?: LiveNotificationPushPayload;
+  /** A link to open when the person taps the activity. */
+  deep_link?: string;
+};
+
 type APIDefaults = RequestDefaults & { region: Region; url?: string; retry?: Partial<RetryOptions> };
 
 type Recipients = Record<string, unknown>;
@@ -4766,6 +4861,97 @@ export class APIClient {
       action: options.action,
       attribute_name: options.attribute_name,
     };
+  }
+
+  /**
+   * Start a live notification (an iOS Live Activity or an Android live notification) for a person.
+   * Customer.io creates the activity and returns its `instance_id`, which you pass to
+   * {@link APIClient.updateLiveNotification}, {@link APIClient.endLiveNotification} and
+   * {@link APIClient.getLiveNotification}.
+   *
+   * On iOS this is a push-to-start (iOS 17.2 or later): the device needs a push-to-start token for
+   * the `notification_type`, which the iOS SDK registers, and the request needs a
+   * `push_payload.alert` with a title and body. On Android it's an FCM data message the SDK renders.
+   *
+   * @param request The activity to start. `identifiers`, `notification_type`, `attributes` and
+   *   `content_state` are required. See {@link StartLiveNotificationInput}.
+   * @returns The parsed JSON response body (`{ instance_id }`). The activity is queued, so
+   *   {@link APIClient.getLiveNotification} can answer `404` for a moment after this returns.
+   * @throws {MissingParamError} If `request` or `request.identifiers` is missing/not an object, or
+   *   `request.notification_type` is empty.
+   */
+  startLiveNotification(request: StartLiveNotificationInput) {
+    if (request == null || typeof request !== 'object') {
+      throw new MissingParamError('request');
+    }
+
+    if (request.identifiers == null || typeof request.identifiers !== 'object') {
+      throw new MissingParamError('request.identifiers');
+    }
+
+    if (isEmpty(request.notification_type)) {
+      throw new MissingParamError('request.notification_type');
+    }
+
+    return this.request.post(`${this.apiRoot}/live_notifications/start`, request);
+  }
+
+  /**
+   * Push new content to a running live notification. The device re-renders the activity from the
+   * state you send, so send the full content state every time.
+   *
+   * @param request The activity and its new content. `instance_id` and `content_state` are
+   *   required. See {@link UpdateLiveNotificationInput}.
+   * @returns The parsed JSON response body (`{ instance_id }`).
+   * @throws {MissingParamError} If `request` is missing/not an object, or `request.instance_id` is empty.
+   */
+  updateLiveNotification(request: UpdateLiveNotificationInput) {
+    if (request == null || typeof request !== 'object') {
+      throw new MissingParamError('request');
+    }
+
+    if (isEmpty(request.instance_id)) {
+      throw new MissingParamError('request.instance_id');
+    }
+
+    return this.request.post(`${this.apiRoot}/live_notifications/update`, request);
+  }
+
+  /**
+   * End a running live notification, optionally with a final content state to show.
+   *
+   * @param request The activity to end. `instance_id` is required. See {@link EndLiveNotificationInput}.
+   * @returns The parsed JSON response body (`{ instance_id }`).
+   * @throws {MissingParamError} If `request` is missing/not an object, or `request.instance_id` is empty.
+   */
+  endLiveNotification(request: EndLiveNotificationInput) {
+    if (request == null || typeof request !== 'object') {
+      throw new MissingParamError('request');
+    }
+
+    if (isEmpty(request.instance_id)) {
+      throw new MissingParamError('request.instance_id');
+    }
+
+    return this.request.post(`${this.apiRoot}/live_notifications/end`, request);
+  }
+
+  /**
+   * Get a live notification's current state, lifecycle timestamps and the status of its most
+   * recent delivery.
+   *
+   * @param instanceId The activity's instance ID, returned by {@link APIClient.startLiveNotification}.
+   * @returns The parsed JSON response body (`{ instance_id, notification_type, platform, state,
+   *   failure_reason, started_at, ended_at, expires_at, last_delivery }`). `state` is `active`,
+   *   `ended`, `expired` or `failed`; `last_delivery` is `{ id, operation, status, source, created_at }` or `null`.
+   * @throws {MissingParamError} If `instanceId` is empty.
+   */
+  getLiveNotification(instanceId: string) {
+    if (isEmpty(instanceId)) {
+      throw new MissingParamError('instanceId');
+    }
+
+    return this.request.get(`${this.apiRoot}/live_notifications/${encodeURIComponent(instanceId)}`);
   }
 }
 
