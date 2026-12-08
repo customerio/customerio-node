@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.11.0](https://github.com/customerio/customerio-node/compare/v5.10.1...v5.11.0) (2026-12-08)
+
+
+### Features
+
+* **audit_logs:** add audit log list and lookup calls ([#295](https://github.com/customerio/customerio-node/issues/295)) ([acf32b7](https://github.com/customerio/customerio-node/commit/acf32b7e2dbe9156a1dc7ea9325afbe66cb3e1b9))
+* **live_notifications:** add live notification start, update, end and status calls ([#296](https://github.com/customerio/customerio-node/issues/296)) ([1907e53](https://github.com/customerio/customerio-node/commit/1907e53a93325d9ba0a19e2da98eed68e33e0eb8))
+
+
+### Bug Fixes
+
+* **live_notifications:** accept a cio_id identifier when starting a live notification ([#299](https://github.com/customerio/customerio-node/issues/299)) ([b5a2d63](https://github.com/customerio/customerio-node/commit/b5a2d63e1d0d8e0627207e765a3c822cdca3bf95))
+* **pipelines:** accept the identity shapes the API takes and check batch items ([#297](https://github.com/customerio/customerio-node/issues/297)) ([0e0fdfe](https://github.com/customerio/customerio-node/commit/0e0fdfe56dfa190d7e17208c83f7b8903ba94ae1))
+
 ## [5.10.1](https://github.com/customerio/customerio-node/compare/v5.10.0...v5.10.1) (2026-12-07)
 
 
