@@ -3156,6 +3156,18 @@ test('#startLiveNotification: sends every optional field as given', (t) => {
   t.true(post.calledWith(`${API}/live_notifications/start`, request));
 });
 
+test('#startLiveNotification: sends an internal (cio_id) identifier as given', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const request = {
+    identifiers: { internal: 'a3f1c2d4e5b60718' },
+    notification_type: 'com.example.order',
+    attributes: { order: '1001' },
+    content_state: { status: 'Packed' },
+  };
+  t.context.client.startLiveNotification(request);
+  t.true(post.calledWith(`${API}/live_notifications/start`, request));
+});
+
 test('#updateLiveNotification: posts the request and validates', (t) => {
   const post = sinon.stub(t.context.client.request, 'post');
   t.throws(() => (t.context.client.updateLiveNotification as any)(null), { message: 'request is required' });
