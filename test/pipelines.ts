@@ -280,12 +280,30 @@ test('#track validates userId, anonymousId or groupId is required', (t) => {
 
 test('#track accepts groupId in place of a person id', (t) => {
   const post = sinon.stub(t.context.client.request, 'post');
-  t.context.client.track({ groupId: 'g1', event: 'Plan Changed' } as unknown as TrackPayload);
+  t.context.client.track({ groupId: 'g1', event: 'Plan Changed' });
 
   const [url, body] = post.firstCall.args as [string, any];
   t.is(url, 'https://cdp.customer.io/v1/track');
   t.is(body.groupId, 'g1');
   t.is(body.event, 'Plan Changed');
+});
+
+test('TrackPayload types a groupId-only call and still requires an identifier', (t) => {
+  const groupOnly: TrackPayload = { groupId: 'g1', event: 'Plan Changed' };
+  const groupOnlyItem: BatchItem = { type: 'track', groupId: 'g1', event: 'Plan Changed' };
+  const personAndGroup: TrackPayload = { userId: 'u1', groupId: 'g1', event: 'Plan Changed' };
+
+  // @ts-expect-error a track payload needs userId, anonymousId or groupId
+  const noIdentifier: TrackPayload = { event: 'Plan Changed' };
+  // @ts-expect-error so does a track batch item
+  const noIdentifierItem: BatchItem = { type: 'track', event: 'Plan Changed' };
+  // @ts-expect-error identify items still need a person id
+  const groupOnlyIdentify: BatchItem = { type: 'identify', groupId: 'g1' };
+
+  t.is(groupOnly.groupId, 'g1');
+  t.is(groupOnlyItem.type, 'track');
+  t.is(personAndGroup.userId, 'u1');
+  t.is([noIdentifier, noIdentifierItem, groupOnlyIdentify].length, 3);
 });
 
 test('#track validates event is required', (t) => {

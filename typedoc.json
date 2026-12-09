@@ -29,6 +29,7 @@
     "SendInAppRequestRequiredOptions",
     "SendInAppRequestOptionalOptions",
     "PipelinesIdentifier",
+    "TrackIdentifier",
     "RequestData",
     "default"
   ]
