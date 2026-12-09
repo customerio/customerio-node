@@ -1580,7 +1580,7 @@ export class APIClient {
    * @param customerId The person's identifier value.
    * @param options Optional pagination. See {@link PaginationOptions}.
    * @param idType Which identifier kind `customerId` is. Defaults to {@link IdentifierType.Id}, which is not sent.
-   * @returns The parsed JSON response body (`{ identifiers: [...], relationships: [...], next }`).
+   * @returns The parsed JSON response body (`{ cio_relationships: [...], next }`).
    * @throws {MissingParamError} If `customerId` is empty.
    * @throws {Error} If `idType` is not a valid {@link IdentifierType}.
    */
