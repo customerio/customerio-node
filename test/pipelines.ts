@@ -167,6 +167,93 @@ test('defaultContext from defaults merges under per-call context', (t) => {
   t.deepEqual(body.context.library, { name: 'customerio-node', version });
 });
 
+test('every call sends caller-supplied sentAt and originalTimestamp unchanged', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const times = { sentAt: '2024-01-01T00:00:02.000Z', originalTimestamp: '2024-01-01T00:00:01.000Z' };
+  const client = t.context.client;
+
+  client.identify({ userId: 'u1', ...times });
+  client.track({ userId: 'u1', event: 'Signed Up', ...times });
+  client.page({ anonymousId: 'a1', name: 'Home', ...times });
+  client.screen({ userId: 'u1', name: 'Settings', ...times });
+  client.group({ userId: 'u1', groupId: 'g1', ...times });
+  client.alias({ userId: 'u1', previousId: 'p1', ...times });
+
+  t.is(post.callCount, 6);
+  for (const call of post.getCalls()) {
+    const [url, body] = call.args as [string, any];
+    t.is(body.sentAt, times.sentAt, `${url} keeps sentAt`);
+    t.is(body.originalTimestamp, times.originalTimestamp, `${url} keeps originalTimestamp`);
+    t.is(body.timestamp, undefined, `${url} skips the timestamp auto-fill`);
+  }
+});
+
+test('originalTimestamp alone skips the timestamp auto-fill', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.context.client.track({ userId: 'u1', event: 'Signed Up', originalTimestamp: '2024-01-01T00:00:01.000Z' });
+
+  const [, body] = post.firstCall.args as [string, any];
+  t.is(body.originalTimestamp, '2024-01-01T00:00:01.000Z');
+  t.is(body.timestamp, undefined);
+  t.false('timestamp' in JSON.parse(JSON.stringify(body)), 'no timestamp on the wire');
+  t.regex(body.messageId, UUID_RE);
+});
+
+test('caller-supplied timestamp is sent alongside originalTimestamp', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.context.client.track({
+    userId: 'u1',
+    event: 'Signed Up',
+    timestamp: '2024-01-01T00:00:00.000Z',
+    originalTimestamp: '2024-01-01T00:00:01.000Z',
+  });
+
+  const [, body] = post.firstCall.args as [string, any];
+  t.is(body.timestamp, '2024-01-01T00:00:00.000Z');
+  t.is(body.originalTimestamp, '2024-01-01T00:00:01.000Z');
+});
+
+test('sentAt alone keeps the timestamp auto-fill', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.context.client.track({ userId: 'u1', event: 'Signed Up', sentAt: '2024-01-01T00:00:02.000Z' });
+
+  const [, body] = post.firstCall.args as [string, any];
+  t.is(body.sentAt, '2024-01-01T00:00:02.000Z');
+  t.regex(body.timestamp, ISO_TIMESTAMP_RE);
+});
+
+test('sentAt and originalTimestamp are not auto-filled when omitted', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.context.client.track({ userId: 'u1', event: 'Signed Up' });
+
+  const [, body] = post.firstCall.args as [string, any];
+  t.false('sentAt' in body);
+  t.false('originalTimestamp' in body);
+});
+
+test('#batch sends each item its own sentAt and originalTimestamp unchanged', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const items: BatchItem[] = [
+    {
+      type: 'identify',
+      userId: 'u1',
+      sentAt: '2024-01-01T00:00:02.000Z',
+      originalTimestamp: '2024-01-01T00:00:01.000Z',
+    },
+    { type: 'track', userId: 'u1', event: 'Signed Up' },
+  ];
+
+  t.context.client.batch(items);
+
+  const [, body] = post.firstCall.args as [string, any];
+  t.is(body.batch[0].sentAt, '2024-01-01T00:00:02.000Z');
+  t.is(body.batch[0].originalTimestamp, '2024-01-01T00:00:01.000Z');
+  t.is(body.batch[0].timestamp, undefined, 'item with originalTimestamp skips the timestamp auto-fill');
+  t.false('sentAt' in body.batch[1]);
+  t.false('originalTimestamp' in body.batch[1]);
+  t.regex(body.batch[1].timestamp, ISO_TIMESTAMP_RE, 'item without originalTimestamp still gets an auto timestamp');
+});
+
 // -----------------------------------------------------------------------------
 // method routing + validation
 // -----------------------------------------------------------------------------

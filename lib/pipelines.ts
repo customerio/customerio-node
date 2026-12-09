@@ -107,7 +107,8 @@ export type PipelinesDefaults = RequestDefaults & {
  * `previousId`), matching the Pipelines wire format.
  *
  * `messageId`, `timestamp`, and `context.library` are auto-filled on every call
- * when you don't supply them; per-call values always win.
+ * when you don't supply them (`timestamp` only when `originalTimestamp` is
+ * absent too); per-call values always win.
  *
  * Every method rejects with a {@link CustomerIORequestError} when the API
  * returns a non-2xx status.
@@ -323,8 +324,9 @@ export class PipelinesClient {
   }
 
   // Auto-fills `messageId`, `timestamp`, and `context.library` when the caller
-  // hasn't supplied them. Per-call values always win over the auto-fill and
-  // over `defaultContext`.
+  // hasn't supplied them (`timestamp` only when `originalTimestamp` is absent
+  // too). Per-call values always win over the auto-fill and over
+  // `defaultContext`.
   private envelope<T extends PipelinesCommon>(payload: T): T {
     const merged: PipelinesContext = {
       ...this.autoContext,
@@ -338,7 +340,10 @@ export class PipelinesClient {
     return {
       ...payload,
       messageId: payload.messageId ?? randomUUID(),
-      timestamp: payload.timestamp ?? new Date().toISOString(),
+      // A caller's `originalTimestamp` skips the `timestamp` auto-fill: Pipelines
+      // stores a sent `timestamp` over `originalTimestamp`. `undefined` is
+      // dropped when the body is serialized.
+      timestamp: payload.timestamp ?? (payload.originalTimestamp == null ? new Date().toISOString() : undefined),
       context: merged,
     };
   }
