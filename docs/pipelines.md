@@ -43,12 +43,12 @@ Pipelines payloads use **camelCase** (`userId`, `anonymousId`, `groupId`, `previ
 Every payload is augmented before sending:
 
 - `messageId`: A UUID v4, when not supplied.
-- `timestamp`: The current time as an ISO-8601 string, when not supplied.
+- `timestamp`: The current time as an ISO-8601 string, when neither `timestamp` nor `originalTimestamp` is supplied.
 - `context.library`: `{ name: 'customerio-node', version }`, when not supplied.
 
 Per-call values always win, so passing your own `messageId` (e.g. for idempotency) or `timestamp` (e.g. for backfilling) is supported.
 
-`sentAt` and `originalTimestamp` (ISO-8601 strings) are optional and never auto-filled: when you pass them, they are sent as given.
+`sentAt` and `originalTimestamp` (ISO-8601 strings) are optional and never auto-filled. `originalTimestamp` is used when you don't pass `timestamp`: the client then leaves `timestamp` out, because a `timestamp` on the call takes precedence over `originalTimestamp`. If you pass `sentAt`, it must be the real time the call is sent: the stored time is adjusted by the difference between `sentAt` and when the call is received, so a `sentAt` that isn't the real send time shifts the stored timestamp by that difference. To back-date an event, passing `timestamp` is the simplest option.
 
 ### pipelines.identify(payload)
 
