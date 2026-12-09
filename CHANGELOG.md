@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.12.0](https://github.com/customerio/customerio-node/compare/v5.11.0...v5.12.0) (2026-12-09)
+
+
+### Features
+
+* **customers:** accept an identifier type on getCustomerRelationships ([#303](https://github.com/customerio/customerio-node/issues/303)) ([e49cf72](https://github.com/customerio/customerio-node/commit/e49cf724bf23777feb6c1070b5bbac971d4b93d1))
+* **exports:** add a deliveries export by campaign, action or transactional message ([#302](https://github.com/customerio/customerio-node/issues/302)) ([0334a6c](https://github.com/customerio/customerio-node/commit/0334a6c435cabc39b1e8c112450e887d48a0fde9))
+
 ## [5.11.0](https://github.com/customerio/customerio-node/compare/v5.10.1...v5.11.0) (2026-12-08)
 
 
