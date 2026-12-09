@@ -48,6 +48,8 @@ Every payload is augmented before sending:
 
 Per-call values always win, so passing your own `messageId` (e.g. for idempotency) or `timestamp` (e.g. for backfilling) is supported.
 
+`sentAt` and `originalTimestamp` (ISO-8601 strings) are optional and never auto-filled: when you pass them, they are sent as given.
+
 ### pipelines.identify(payload)
 
 Add or update a person and their traits.

@@ -73,11 +73,22 @@ export type PipelinesContext = Partial<{
  *
  * `messageId` and `timestamp` are auto-filled by `PipelinesClient` when the
  * caller omits them; supplying them explicitly disables the auto-fill for
- * that field on that call.
+ * that field on that call. `sentAt` and `originalTimestamp` are never
+ * auto-filled; when supplied they are sent as given.
  */
 export type PipelinesCommon = Partial<{
   messageId: string;
   timestamp: string; // ISO 8601
+  /**
+   * The ISO-8601 timestamp when a library sends an event to Pipelines.
+   */
+  sentAt: string;
+  /**
+   * The timestamp on the client device when the call was invoked, or the
+   * timestamp value passed in a server-side library call. In general, use
+   * `timestamp` rather than this field to back-date events. ISO 8601.
+   */
+  originalTimestamp: string;
   context: PipelinesContext;
   integrations: Record<string, boolean>;
 }>;
