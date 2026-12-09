@@ -714,6 +714,20 @@ api.createDeliveriesExport(1, { template_id: 5 });
 
 You can read more about the available options on the [export deliveries data](https://customer.io/docs/api/#operation/exportDeliveriesData) docs.
 
+### api.createMessageDeliveriesExport(scope, options)
+
+Start an export of the deliveries of one campaign, campaign action or transactional message, without a newsletter id. This endpoint returns export metadata; use the /exports/{export_id}/endpoint to download your export.
+
+```javascript
+api.createMessageDeliveriesExport({ campaign_id: 46 });
+api.createMessageDeliveriesExport({ transactional_message_id: 22 }, { metric: "delivered" });
+```
+
+#### Options
+
+- **scope**: Object (required) with exactly one of `campaign_id`, `action_id` or `transactional_message_id`
+- **options**: Object (optional) with `start`, `end`, `attributes`, `metric` and `drafts`
+
 ### api.listCampaigns()
 
 List the campaigns in your workspace.

@@ -1100,6 +1100,38 @@ export type DeliveryExportRequestOptions = {
   template_id?: number;
 };
 
+/**
+ * The one campaign, action or transactional message whose deliveries
+ * {@link APIClient.createMessageDeliveriesExport} exports. Set exactly one id.
+ */
+export type MessageDeliveriesExportScope =
+  | {
+      /** The id of the campaign (automation) to export deliveries from. */
+      campaign_id: number;
+      action_id?: never;
+      transactional_message_id?: never;
+    }
+  | {
+      /** The id of the campaign action to export deliveries from. */
+      action_id: number;
+      campaign_id?: never;
+      transactional_message_id?: never;
+    }
+  | {
+      /** The id of the transactional message to export deliveries from. */
+      transactional_message_id: number;
+      campaign_id?: never;
+      action_id?: never;
+    };
+
+/**
+ * Optional filters for {@link APIClient.createMessageDeliveriesExport}: the
+ * {@link DeliveryExportRequestOptions} filters other than `template_id`.
+ */
+export type MessageDeliveriesExportOptions = Omit<DeliveryExportRequestOptions, 'template_id'>;
+
+const MESSAGE_DELIVERIES_EXPORT_SCOPE_FIELDS = ['campaign_id', 'action_id', 'transactional_message_id'] as const;
+
 const BROADCASTS_ALLOWED_RECIPIENT_FIELDS = {
   ids: ['ids', 'id_ignore_missing'],
   emails: ['emails', 'email_ignore_missing', 'email_add_duplicates'],
@@ -1434,6 +1466,33 @@ export class APIClient {
     }
 
     return this.request.post(`${this.apiRoot}/exports/deliveries`, { newsletter_id: newsletterId, ...options });
+  }
+
+  /**
+   * Start an export of delivery telemetry for one campaign, campaign action or
+   * transactional message. Use {@link APIClient.createDeliveriesExport} for a
+   * one-time send (newsletter).
+   *
+   * @param scope Exactly one of `campaign_id`, `action_id` or `transactional_message_id`. See {@link MessageDeliveriesExportScope}.
+   * @param options Optional filters — see {@link MessageDeliveriesExportOptions}.
+   * @returns The parsed JSON response body, including the new export's id.
+   * @throws {MissingParamError} If `scope` has none of the three ids, or only empty ones.
+   * @throws {Error} If `scope` sets more than one of the three ids.
+   */
+  createMessageDeliveriesExport(scope: MessageDeliveriesExportScope, options?: MessageDeliveriesExportOptions) {
+    const fields = MESSAGE_DELIVERIES_EXPORT_SCOPE_FIELDS.filter((field) => !isEmpty(scope?.[field]));
+
+    if (fields.length === 0) {
+      throw new MissingParamError('scope');
+    }
+
+    if (fields.length > 1) {
+      throw new Error('scope must set only one of campaign_id, action_id or transactional_message_id');
+    }
+
+    const [field] = fields;
+
+    return this.request.post(`${this.apiRoot}/exports/deliveries`, { ...options, [field]: scope[field] });
   }
 
   /**
