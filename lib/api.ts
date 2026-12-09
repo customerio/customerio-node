@@ -1579,15 +1579,29 @@ export class APIClient {
    *
    * @param customerId The person's identifier value.
    * @param options Optional pagination. See {@link PaginationOptions}.
+   * @param idType Which identifier kind `customerId` is. Defaults to {@link IdentifierType.Id}, which is not sent.
    * @returns The parsed JSON response body (`{ identifiers: [...], relationships: [...], next }`).
    * @throws {MissingParamError} If `customerId` is empty.
+   * @throws {Error} If `idType` is not a valid {@link IdentifierType}.
    */
-  getCustomerRelationships(customerId: string | number, options: PaginationOptions = {}) {
+  getCustomerRelationships(
+    customerId: string | number,
+    options: PaginationOptions = {},
+    idType: IdentifierType = IdentifierType.Id,
+  ) {
     if (isEmpty(customerId)) {
       throw new MissingParamError('customerId');
     }
 
-    const query = buildQueryString({ start: options.start, limit: options.limit });
+    if (!isIdentifierType(idType)) {
+      throw new Error('idType must be one of "id", "cio_id", or "email"');
+    }
+
+    const query = buildQueryString({
+      id_type: idType === IdentifierType.Id ? undefined : idType,
+      start: options.start,
+      limit: options.limit,
+    });
 
     return this.request.get(`${this.apiRoot}/customers/${encodeURIComponent(customerId)}/relationships${query}`);
   }

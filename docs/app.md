@@ -249,18 +249,20 @@ api.getCustomerMessages("1", { start_ts: 1719792000, end_ts: 1719878400 });
 - **customerId**: Customer identifier, String or number (required)
 - **options**: Object (optional) — `idType`, `start`, `limit`, and `start_ts` / `end_ts` Unix timestamp bounds
 
-### api.getCustomerRelationships(customerId, options)
+### api.getCustomerRelationships(customerId, options, idType)
 
 Look up a person's relationships to objects.
 
 ```javascript
 api.getCustomerRelationships("1", { limit: 20 });
+api.getCustomerRelationships("person@example.com", {}, IdentifierType.Email);
 ```
 
 #### Options
 
 - **customerId**: Customer identifier, String or number (required)
 - **options**: Object (optional) — `start`, `limit`
+- **idType**: One of the ID types - "id" / "email" / "cio_id" (default is "id")
 
 ### api.getCustomerSegments(customerId, idType)
 

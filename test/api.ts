@@ -1333,6 +1333,24 @@ test('#getCustomerRelationships: paginates and requires customerId', (t) => {
   t.true(get.calledWith(`${API}/customers/1/relationships?start=cur&limit=5`));
 });
 
+test('#getCustomerRelationships: sends id_type when it is not the default', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.getCustomerRelationships('a@example.com', { limit: 5 }, IdentifierType.Email);
+  t.true(get.calledWith(`${API}/customers/a%40example.com/relationships?id_type=email&limit=5`));
+  t.context.client.getCustomerRelationships('c1', {}, IdentifierType.CioId);
+  t.true(get.calledWith(`${API}/customers/c1/relationships?id_type=cio_id`));
+  t.context.client.getCustomerRelationships('1', {}, IdentifierType.Id);
+  t.true(get.calledWith(`${API}/customers/1/relationships`));
+});
+
+test('#getCustomerRelationships: validates idType before the request', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.throws(() => t.context.client.getCustomerRelationships('1', {}, 'nope' as any), {
+    message: 'idType must be one of "id", "cio_id", or "email"',
+  });
+  t.false(get.called);
+});
+
 test('#getCustomerSegments: defaults id_type to id and validates', (t) => {
   const get = sinon.stub(t.context.client.request, 'get');
   t.throws(() => (t.context.client.getCustomerSegments as any)(''), { message: 'customerId is required' });
