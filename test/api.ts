@@ -2,7 +2,7 @@ import type { TestFn } from 'ava';
 import avaTest from 'ava';
 import type { SinonStub } from 'sinon';
 import sinon from 'sinon';
-import type { DeliveryExportRequestOptions } from '../lib/api';
+import type { DeliveryExportRequestOptions, MessageDeliveriesExportOptions } from '../lib/api';
 import {
   APIClient,
   DeliveryExportMetric,
@@ -735,6 +735,64 @@ test('#createDeliveriesExport: fails without id', (t) => {
     message: 'newsletterId is required',
   });
   t.falsy((t.context.client.request.post as SinonStub).calledWith(`${RegionUS.apiUrl}/exports/deliveries`));
+});
+
+test('#createMessageDeliveriesExport: sends campaign_id', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.context.client.createMessageDeliveriesExport({ campaign_id: 46 });
+  t.true(post.calledWith(`${RegionUS.apiUrl}/exports/deliveries`, { campaign_id: 46 }));
+});
+
+test('#createMessageDeliveriesExport: sends action_id', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.context.client.createMessageDeliveriesExport({ action_id: 77 });
+  t.true(post.calledWith(`${RegionUS.apiUrl}/exports/deliveries`, { action_id: 77 }));
+});
+
+test('#createMessageDeliveriesExport: sends transactional_message_id with options', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const options: MessageDeliveriesExportOptions = {
+    start: 1666950084,
+    end: 1666960084,
+    attributes: ['attr1'],
+    metric: DeliveryExportMetric.Delivered,
+    drafts: false,
+  };
+  t.context.client.createMessageDeliveriesExport({ transactional_message_id: 22 }, options);
+  t.true(
+    post.calledWith(`${RegionUS.apiUrl}/exports/deliveries`, {
+      ...options,
+      transactional_message_id: 22,
+    }),
+  );
+  t.false('newsletter_id' in post.firstCall.args[1]!);
+});
+
+test('#createMessageDeliveriesExport: fails without scope', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.throws(() => (t.context.client.createMessageDeliveriesExport as any)(), {
+    message: 'scope is required',
+  });
+  t.false(post.called);
+});
+
+test('#createMessageDeliveriesExport: fails with an empty scope id', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.throws(() => t.context.client.createMessageDeliveriesExport({} as any), {
+    message: 'scope is required',
+  });
+  t.throws(() => t.context.client.createMessageDeliveriesExport({ campaign_id: NaN }), {
+    message: 'scope is required',
+  });
+  t.false(post.called);
+});
+
+test('#createMessageDeliveriesExport: fails with more than one scope id', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.throws(() => t.context.client.createMessageDeliveriesExport({ campaign_id: 46, action_id: 77 } as any), {
+    message: 'scope must set only one of campaign_id, action_id or transactional_message_id',
+  });
+  t.false(post.called);
 });
 
 test('#getAttributes: fails without id', (t) => {
