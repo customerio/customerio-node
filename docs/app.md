@@ -315,6 +315,18 @@ api.updateCustomerOptouts("1", [{ from: "+15551234567", optout: true, channel: "
 - **customerId**: The person's `id` or `cio_id`, String or number (required)
 - **optouts**: A non-empty array of `{ from, optout, channel }` entries (required); `channel` is "sms" / "whatsapp" (the API defaults to "sms")
 
+### api.listOptouts(options)
+
+List the people in your workspace who have opted out of a sender, across all channels (SMS and WhatsApp). Each entry is one person with the senders and channels they've opted out of.
+
+```javascript
+api.listOptouts({ from: "+15551234567", limit: 100 });
+```
+
+#### Options
+
+- **options**: Object (optional) — `from` (only people opted out of this sender, on any channel), `start` (the `next` value from the previous page), `limit` (default 100, max 1000)
+
 ### api.searchCustomers(filter, options)
 
 Search for people matching a filter expression.

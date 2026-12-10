@@ -1393,6 +1393,18 @@ test('#updateCustomerOptouts: puts a non-empty optouts array and validates', (t)
   t.true(put.calledWith(`${API}/customers/1/optouts`, { optouts }));
 });
 
+test('#listOptouts: forwards the sender filter and pagination', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.listOptouts({ from: '+15551234567', start: 'MTox', limit: 50 });
+  t.true(get.calledWith(`${API}/optouts?from=%2B15551234567&start=MTox&limit=50`));
+});
+
+test('#listOptouts: no options omits the query string', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.listOptouts();
+  t.true(get.calledWith(`${API}/optouts`));
+});
+
 test('#searchCustomers: posts filter with pagination query', (t) => {
   const post = sinon.stub(t.context.client.request, 'post');
   const filter: Filter = { and: [{ segment: { id: 7 } }] };

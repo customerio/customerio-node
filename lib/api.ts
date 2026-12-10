@@ -67,6 +67,16 @@ export type CustomerOptoutUpdate = {
   channel?: OptoutChannel;
 };
 
+/** Options for {@link APIClient.listOptouts}. */
+export type ListOptoutsOptions = PaginationOptions & {
+  /**
+   * Only return people opted out of this sender, on any channel. For SMS, a
+   * sender phone number (E.164), an alphanumeric sender ID, or a
+   * messaging-service SID; for WhatsApp, the sender phone number.
+   */
+  from?: string;
+};
+
 /** Options for {@link APIClient.getObjectRelationships}. */
 export type ObjectRelationshipsOptions = PaginationOptions & {
   /** Which identifier kind `objectId` is. Defaults to the API's default (`object_id`). */
@@ -1692,6 +1702,25 @@ export class APIClient {
     }
 
     return this.request.put(`${this.apiRoot}/customers/${encodeURIComponent(customerId)}/optouts`, { optouts });
+  }
+
+  /**
+   * List the people in your workspace who have opted out of a sender, across
+   * all opt-out channels (SMS and WhatsApp). Each entry is one person with the
+   * senders and channels they've opted out of. Pass a page's `next` value as
+   * `start` to get the following page; `next` is absent on the last page.
+   *
+   * @param options Optional sender filter and pagination (`limit` defaults to 100, max 1000). See {@link ListOptoutsOptions}.
+   * @returns The parsed JSON response body (`{ optouts: [{ customer_id, cio_id, optouts: [{ channel, from }] }], next }`).
+   */
+  listOptouts(options: ListOptoutsOptions = {}) {
+    const query = buildQueryString({
+      from: options.from,
+      start: options.start,
+      limit: options.limit,
+    });
+
+    return this.request.get(`${this.apiRoot}/optouts${query}`);
   }
 
   /**
