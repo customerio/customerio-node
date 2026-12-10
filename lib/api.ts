@@ -1033,6 +1033,66 @@ export type BroadcastTriggerOptions = {
   filter?: BroadcastTriggerFilter;
 };
 
+/**
+ * How fast a repeatable send trigger sends, for {@link NewsletterTriggerOptions.rate_limit}. The
+ * API refuses any other key.
+ */
+export type NewsletterRateLimit = {
+  /** The most people who get the message in each `period`, from 1 to 10000000. */
+  rate: number;
+  /** The length of each period. */
+  period: 'minute' | 'hour' | 'day';
+  /**
+   * `true` (the API's default) sends at an even pace across the period, once a minute or less
+   * often; `false` sends the whole `rate` at the start of each period.
+   */
+  spread?: boolean;
+};
+
+/**
+ * Optional trigger fields for {@link APIClient.triggerNewsletter}: when the trigger sends, when
+ * it expires, how fast it sends, and a filter that narrows the audience. They're sent at the top
+ * level of the trigger request, next to `data` and the recipient fields. Left out, the trigger
+ * uses the expiry and the rate limit of the repeatable send.
+ */
+export type NewsletterTriggerOptions = {
+  /**
+   * The Unix timestamp, in seconds, when the trigger sends. Omit it or pass `0` to send
+   * immediately. The API refuses a timestamp more than 5 minutes in the past. `ids`, `emails`,
+   * `phones`, `per_user_data` and `data_file_url` set the audience when the API receives the
+   * request; a `recipients` filter sets the audience when the trigger sends. With no audience,
+   * the API copies the conditions of the repeatable send when it receives the request, and a
+   * later change to those conditions does not change the trigger. Cancel the trigger with
+   * {@link APIClient.cancelNewsletterTrigger}.
+   */
+  scheduled_at?: number;
+  /**
+   * The number of seconds after the send starts that the trigger expires, up to 2592000
+   * (30 days). Omit it or pass `0` to use the expiry of the repeatable send. If the repeatable
+   * send has no expiry and the trigger is paced (by `rate_limit` or the repeatable send's rate
+   * limit), the trigger expires after 30 days; otherwise it does not expire. When a trigger
+   * expires, the messages it did not send are discarded. The window starts at `scheduled_at`, or
+   * when the API receives the request.
+   */
+  expires_after?: number;
+  /**
+   * Sends to the audience at a fixed rate, not all at the same time. Omit it to use the rate
+   * limit of the repeatable send. A paced trigger counts toward the cap of unfinished triggers
+   * until it sends to everyone, expires, or is cancelled. If the repeatable send uses the Daily
+   * ramp rate limit, the API refuses the trigger with a `422`. See {@link NewsletterRateLimit}.
+   */
+  rate_limit?: NewsletterRateLimit;
+  /**
+   * Limits the audience to the people who also match one or more conditions, e.g. only the
+   * listed people who have a device (`{ device_attribute: { field: 'id', operator:
+   * FilterOperator.Exists } }`). Checked when the trigger sends. Send it with a `recipients`
+   * filter, a non-empty `ids`, `emails`, `phones` or `per_user_data` list, or `data_file_url`;
+   * otherwise the API refuses the trigger with a `422`. Every listed identifier is still looked
+   * up first, so it does not raise the list limits. See {@link BroadcastTriggerFilter}.
+   */
+  filter?: BroadcastTriggerFilter;
+};
+
 // A whole collection comes back as one JSON row per line. An empty one comes
 // back empty or as `null`.
 const parseCollectionLines = (body: string): CollectionRows => {
@@ -1175,6 +1235,42 @@ const filterRecipientsDataForField = (recipients: Recipients, field: BroadcastsA
     }
     return obj;
   }, {});
+};
+
+// The trigger request body shared by broadcast and repeatable send (newsletter) triggers: `data`,
+// then the recipient fields, then the trigger options, each left out when not set.
+const buildTriggerPayload = (
+  data: RequestData,
+  recipients: Recipients | undefined,
+  options: BroadcastTriggerOptions | NewsletterTriggerOptions | undefined,
+) => {
+  let payload: Record<string, unknown> = {};
+
+  if (data != null && Object.keys(data).length > 0) {
+    payload.data = data;
+  }
+
+  if (recipients != null && Object.keys(recipients).length > 0) {
+    let customRecipientField = (
+      Object.keys(BROADCASTS_ALLOWED_RECIPIENT_FIELDS) as BroadcastsAllowedRecipientFieldsKeys[]
+    ).find((field) => recipients[field]);
+
+    if (customRecipientField) {
+      payload = Object.assign(payload, filterRecipientsDataForField(recipients, customRecipientField));
+    } else {
+      payload.recipients = recipients;
+    }
+  }
+
+  if (options != null) {
+    BROADCAST_TRIGGER_OPTION_FIELDS.forEach((field) => {
+      if (options[field] != null) {
+        payload[field] = options[field];
+      }
+    });
+  }
+
+  return payload;
 };
 
 /**
@@ -1377,31 +1473,7 @@ export class APIClient {
     recipients?: Recipients,
     options?: BroadcastTriggerOptions,
   ) {
-    let payload: Record<string, unknown> = {};
-
-    if (data != null && Object.keys(data).length > 0) {
-      payload.data = data;
-    }
-
-    if (recipients != null && Object.keys(recipients).length > 0) {
-      let customRecipientField = (
-        Object.keys(BROADCASTS_ALLOWED_RECIPIENT_FIELDS) as BroadcastsAllowedRecipientFieldsKeys[]
-      ).find((field) => recipients[field]);
-
-      if (customRecipientField) {
-        payload = Object.assign(payload, filterRecipientsDataForField(recipients, customRecipientField));
-      } else {
-        payload.recipients = recipients;
-      }
-    }
-
-    if (options != null) {
-      BROADCAST_TRIGGER_OPTION_FIELDS.forEach((field) => {
-        if (options[field] != null) {
-          payload[field] = options[field];
-        }
-      });
-    }
+    const payload = buildTriggerPayload(data, recipients, options);
 
     return this.request.post(`${this.apiRoot}/campaigns/${encodeURIComponent(broadcastId)}/triggers`, payload);
   }
@@ -3157,6 +3229,90 @@ export class APIClient {
     }
 
     return this.request.post(`${this.resourceBase('newsletters', newsletterId)}/schedule`, data);
+  }
+
+  /**
+   * Trigger a repeatable send (an API-triggered newsletter) and optionally provide data to
+   * populate liquid placeholders in the message. The repeatable send must be active: the API
+   * refuses the trigger with a `400` when the newsletter is not an active repeatable send (a
+   * one-time send, for example) or is paused, and with a `404` when the newsletter does not
+   * exist.
+   *
+   * `recipients` works as in {@link APIClient.triggerBroadcast}: it may contain one of the
+   * fields `ids`, `emails`, `phones`, `per_user_data` or `data_file_url` (with its
+   * `*_ignore_missing` / `*_add_duplicates` flags); when present, that field and its flags are
+   * sent and any other recipients fields are left out. Otherwise the whole `recipients` object is
+   * sent as the `recipients` conditions that define the audience. Each listed person must
+   * already exist; the trigger cannot create people. Leave `recipients` out to send to the people
+   * who match the conditions of the repeatable send; if it has none, the API refuses the trigger
+   * with a `422`.
+   *
+   * Reference `data` in the message with liquid, as `{{trigger.<property>}}`. By default it can
+   * be up to 50KB; for more, send data per person with `per_user_data` or `data_file_url`.
+   *
+   * `options` sets when the trigger sends, when it expires, how fast it sends and a `filter` that
+   * narrows the audience (see {@link NewsletterTriggerOptions}).
+   *
+   * The parameters are positional: to pass `recipients` without `data`, pass `undefined` for
+   * `data`, e.g. `triggerNewsletter(3, undefined, { ids: ['id1'] })`.
+   *
+   * By default the API accepts 1 trigger request every 10 seconds across all the repeatable
+   * sends and broadcasts in the workspace, and up to 5 unfinished triggers per repeatable send;
+   * past either limit it refuses the trigger with a `429`.
+   *
+   * @param newsletterId The ID of the repeatable send (newsletter) to trigger.
+   * @param data Liquid `data` for the message.
+   * @param recipients Recipient selector. See above.
+   * @param options Optional send time, expiry, rate limit and audience filter. See
+   *   {@link NewsletterTriggerOptions}.
+   * @returns The parsed JSON response body (`{ id }`, the trigger ID to pass to
+   *   {@link APIClient.cancelNewsletterTrigger}).
+   * @throws {MissingParamError} If `newsletterId` is empty.
+   */
+  triggerNewsletter(
+    newsletterId: string | number,
+    data?: RequestData,
+    recipients?: Recipients,
+    options?: NewsletterTriggerOptions,
+  ) {
+    if (isEmpty(newsletterId)) {
+      throw new MissingParamError('newsletterId');
+    }
+
+    const payload = buildTriggerPayload(data, recipients, options);
+
+    return this.request.post(`${this.resourceBase('newsletters', newsletterId)}/triggers`, payload);
+  }
+
+  /**
+   * Cancel a trigger you sent to a repeatable send (newsletter) with
+   * {@link APIClient.triggerNewsletter}. The API takes no request body.
+   *
+   * A trigger that has not started never sends. A trigger that is sending with a rate limit stops
+   * at its next batch. Cancelling a trigger that is already cancelled succeeds and returns the
+   * time of the first cancel.
+   *
+   * The API responds `409` when the trigger already ended or expired, or is sending without a
+   * rate limit, and `404` when the trigger does not exist for this repeatable send.
+   *
+   * @param newsletterId The ID of the repeatable send you triggered.
+   * @param triggerId The trigger ID returned by `triggerNewsletter`.
+   * @returns The parsed JSON response body (`{ id, cancelled_at }`, `cancelled_at` in Unix
+   *   seconds).
+   * @throws {MissingParamError} If `newsletterId` or `triggerId` is empty.
+   */
+  cancelNewsletterTrigger(newsletterId: string | number, triggerId: string | number) {
+    if (isEmpty(newsletterId)) {
+      throw new MissingParamError('newsletterId');
+    }
+
+    if (isEmpty(triggerId)) {
+      throw new MissingParamError('triggerId');
+    }
+
+    return this.request.post(
+      `${this.resourceBase('newsletters', newsletterId)}/triggers/${encodeURIComponent(triggerId)}/cancel`,
+    );
   }
 
   /**

@@ -2,7 +2,13 @@ import type { TestFn } from 'ava';
 import avaTest from 'ava';
 import type { SinonStub } from 'sinon';
 import sinon from 'sinon';
-import type { DeliveryExportRequestOptions, ImportInput, MessageDeliveriesExportOptions } from '../lib/api';
+import type {
+  DeliveryExportRequestOptions,
+  ImportInput,
+  MessageDeliveriesExportOptions,
+  NewsletterRateLimit,
+  NewsletterTriggerOptions,
+} from '../lib/api';
 import {
   APIClient,
   DeliveryExportMetric,
@@ -2039,6 +2045,135 @@ test('#scheduleNewsletter: posts schedule settings and validates', (t) => {
   t.true(post.calledWith(`${API}/newsletters/8/schedule`, schedule));
   t.context.client.scheduleNewsletter(8);
   t.true(post.calledWith(`${API}/newsletters/8/schedule`, {}));
+});
+
+test('#triggerNewsletter: posts to newsletters/{id}/triggers and validates', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.throws(() => t.context.client.triggerNewsletter(''), { message: 'newsletterId is required' });
+  t.false(post.called);
+
+  t.context.client.triggerNewsletter(3);
+  t.deepEqual(post.lastCall.args, [`${API}/newsletters/3/triggers`, {}]);
+  t.context.client.triggerNewsletter(3, {}, {}, {});
+  t.deepEqual(post.lastCall.args, [`${API}/newsletters/3/triggers`, {}]);
+  t.context.client.triggerNewsletter(3, { headline: 'Roadrunner spotted' });
+  t.deepEqual(post.lastCall.args, [`${API}/newsletters/3/triggers`, { data: { headline: 'Roadrunner spotted' } }]);
+  t.context.client.triggerNewsletter('%&*/test.#@!~', undefined, { ids: ['id1'] });
+  t.deepEqual(post.lastCall.args, [
+    `${API}/newsletters/${encodeURIComponent('%&*/test.#@!~')}/triggers`,
+    { ids: ['id1'] },
+  ]);
+});
+
+test('#triggerNewsletter: sends each recipient form with its own flags only', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const url = `${API}/newsletters/3/triggers`;
+  const all = {
+    id_ignore_missing: true,
+    email_ignore_missing: true,
+    email_add_duplicates: true,
+    phone_ignore_missing: true,
+    phone_add_duplicates: true,
+  };
+  const per_user_data = [{ id: 'id1', data: { voucher_code: 'FESwYm' } }, { phone: '+12065550101' }];
+  const data_file_url = 'https://myFile.example.com';
+  const recipients = { and: [{ segment: { id: 3 } }] };
+  const cases: [Record<string, unknown>, Record<string, unknown>][] = [
+    [{ recipients }, { recipients: { recipients } }],
+    [recipients, { recipients }],
+    [
+      { ids: ['id1'], ...all, extra: true },
+      { ids: ['id1'], id_ignore_missing: true },
+    ],
+    [
+      { emails: ['recipient1@example.com'], ...all },
+      { emails: ['recipient1@example.com'], email_ignore_missing: true, email_add_duplicates: true },
+    ],
+    [
+      { phones: ['+12065550101'], ...all },
+      { phones: ['+12065550101'], phone_ignore_missing: true, phone_add_duplicates: true },
+    ],
+    [
+      { per_user_data, ...all, ids: ['id2'] },
+      { ids: ['id2'], id_ignore_missing: true },
+    ],
+    [
+      { per_user_data, ...all },
+      { per_user_data, ...all },
+    ],
+    [
+      { data_file_url, ...all },
+      { data_file_url, ...all },
+    ],
+  ];
+  cases.forEach(([given, sent]) => {
+    t.context.client.triggerNewsletter(3, { headline: 'h' }, given);
+    t.deepEqual(post.lastCall.args, [url, { data: { headline: 'h' }, ...sent }]);
+  });
+});
+
+test('#triggerNewsletter: sends the trigger options at the top level', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const url = `${API}/newsletters/3/triggers`;
+  const rateLimit: NewsletterRateLimit = { rate: 1000, period: 'hour' };
+  const options: NewsletterTriggerOptions = {
+    scheduled_at: 1796128200,
+    expires_after: 3600,
+    rate_limit: rateLimit,
+    filter: { device_attribute: { field: 'id', operator: FilterOperator.Exists } },
+  };
+  t.context.client.triggerNewsletter(3, undefined, { ids: ['id1', 'id4'] }, options);
+  t.deepEqual(post.lastCall.args, [url, { ids: ['id1', 'id4'], ...options }]);
+  t.is(
+    JSON.stringify(post.lastCall.args[1]),
+    '{"ids":["id1","id4"],"scheduled_at":1796128200,"expires_after":3600,"rate_limit":{"rate":1000,"period":"hour"},"filter":{"device_attribute":{"field":"id","operator":"exists"}}}',
+  );
+
+  t.context.client.triggerNewsletter(3, undefined, undefined, { scheduled_at: 0, expires_after: 0 });
+  t.deepEqual(post.lastCall.args, [url, { scheduled_at: 0, expires_after: 0 }]);
+  t.context.client.triggerNewsletter(3, undefined, undefined, {
+    rate_limit: { rate: 50, period: 'minute', spread: false },
+  });
+  t.deepEqual(post.lastCall.args, [url, { rate_limit: { rate: 50, period: 'minute', spread: false } }]);
+  t.context.client.triggerNewsletter(3, { a: 1 }, undefined, { scheduled_at: undefined, filter: undefined });
+  t.deepEqual(post.lastCall.args, [url, { data: { a: 1 } }]);
+
+  // @ts-expect-error period is minute, hour or day
+  const week: NewsletterRateLimit = { rate: 1, period: 'week' };
+  // @ts-expect-error only the documented trigger options are accepted
+  const extra: NewsletterTriggerOptions = { audience: true };
+  t.is(week.period as string, 'week');
+  t.truthy(extra);
+});
+
+test('#triggerNewsletter: sends the same body triggerBroadcast sends for the same arguments', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const options = { scheduled_at: 1796128200, rate_limit: { rate: 10, period: 'day' as const } };
+  const calls: [Record<string, unknown> | undefined, Record<string, unknown> | undefined][] = [
+    [undefined, undefined],
+    [{ type: 'data' }, { segment: { id: 7 } }],
+    [{ type: 'data' }, { emails: ['test@example.com'], email_ignore_missing: true, ids: [] }],
+    [undefined, { phones: ['+12065550101'], phone_add_duplicates: true }],
+  ];
+  calls.forEach(([data, recipients]) => {
+    t.context.client.triggerBroadcast(1, data, recipients, options);
+    const broadcast = JSON.stringify(post.lastCall.args[1]);
+    t.context.client.triggerNewsletter(3, data, recipients, options);
+    t.is(JSON.stringify(post.lastCall.args[1]), broadcast);
+  });
+});
+
+test('#cancelNewsletterTrigger: posts to triggers/{id}/cancel (no body) and validates', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.throws(() => t.context.client.cancelNewsletterTrigger('', 12), { message: 'newsletterId is required' });
+  t.throws(() => t.context.client.cancelNewsletterTrigger(3, ''), { message: 'triggerId is required' });
+  t.false(post.called);
+  t.context.client.cancelNewsletterTrigger(3, 12);
+  t.true(post.calledOnceWithExactly(`${API}/newsletters/3/triggers/12/cancel`));
+  t.context.client.cancelNewsletterTrigger('3/', '12 ');
+  t.deepEqual(post.lastCall.args, [
+    `${API}/newsletters/${encodeURIComponent('3/')}/triggers/${encodeURIComponent('12 ')}/cancel`,
+  ]);
 });
 
 // --- Batch 7: Newsletters — localization & test groups (CDP-6271) ---
