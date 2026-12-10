@@ -781,7 +781,7 @@ export type ImportInput = {
   data_file_url: string;
   /** What the file loads (required). */
   type: ImportType;
-  /** Which identifier the CSV keys rows by. `id`/`email` for people, events & devices; `id`/`email`/`cio_id` for relationships. The API requires it for every type except `object`. Not used for `geoset` imports. */
+  /** Which identifier the CSV keys rows by. `id`/`email` for people, events & devices; `id`/`email`/`cio_id` for relationships. The API requires it for every type except `object` and `geoset`, and refuses it for `geoset` imports. */
   identifier?: 'id' | 'email' | 'cio_id';
   /** Object type id — required when `type` is `object`. */
   object_type_id?: string | number;
@@ -789,9 +789,9 @@ export type ImportInput = {
   name?: string;
   /** Description of the import. */
   description?: string;
-  /** For people imports: which profiles to process. Mutually exclusive with `data_to_process`. The API refuses it for device imports. Not used for `geoset` imports. */
+  /** For people imports: which profiles to process. Mutually exclusive with `data_to_process`. The API refuses it for device and `geoset` imports. */
   people_to_process?: ImportProcessScope;
-  /** For object/relationship imports: which records to process. Mutually exclusive with `people_to_process`. The API refuses it for device imports. Not used for `geoset` imports. */
+  /** For object/relationship imports: which records to process. Mutually exclusive with `people_to_process`. The API refuses it for device and `geoset` imports. */
   data_to_process?: ImportProcessScope;
   /**
    * The ID of the geofence set you want to import geofences into. Required when `type` is `geoset`.

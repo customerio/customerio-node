@@ -2525,11 +2525,11 @@ The file can be CSV, GeoJSON or GeoJSONL. Customer.io doesn't check the set when
 - **importData**: The import definition
   - _data_file_url_: URL of the CSV file to import (required); for `"geoset"`, a CSV, GeoJSON or GeoJSONL file of geofences
   - _type_: `"people"` / `"event"` / `"object"` / `"relationship"` / `"device"` / `"geoset"` (required)
-  - _identifier_: Which column keys the rows — `"id"`/`"email"` for people, events & devices; `"id"`/`"email"`/`"cio_id"` for relationships (required by the API for every type except `"object"`; not used for `"geoset"`)
+  - _identifier_: Which column keys the rows — `"id"`/`"email"` for people, events & devices; `"id"`/`"email"`/`"cio_id"` for relationships (required by the API for every type except `"object"` and `"geoset"`; the API refuses it for `"geoset"`)
   - _object_type_id_: Required when `type` is `"object"`
   - _name_: Display name (required by the API)
   - _description_: Description of the import
-  - _people_to_process_ / _data_to_process_: `"all"` / `"only_existing"` / `"only_new"` (mutually exclusive; the API refuses both for device imports; not used for `"geoset"`)
+  - _people_to_process_ / _data_to_process_: `"all"` / `"only_existing"` / `"only_new"` (mutually exclusive; the API refuses both for device and `"geoset"` imports)
   - _geoset_id_: The ID of the geofence set to import geofences into (required when `type` is `"geoset"`)
   - _geoset_mode_: `"merge"` (default) adds new geofences and updates existing ones; `"replace"` replaces all the geofences already in the set with the ones you import. In both modes, a geofence whose `external_id` matches an existing geofence updates it in every set it belongs to
 
