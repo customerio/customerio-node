@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.13.1](https://github.com/customerio/customerio-node/compare/v5.13.0...v5.13.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **transactional:** let send email omit identifiers when to is a single address ([#316](https://github.com/customerio/customerio-node/issues/316)) ([8518ce5](https://github.com/customerio/customerio-node/commit/8518ce50f04575bc782aa3d706843ed892d8195a))
+
 ## [5.13.0](https://github.com/customerio/customerio-node/compare/v5.12.0...v5.13.0) (2026-12-10)
 
 
