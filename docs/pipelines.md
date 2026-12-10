@@ -75,7 +75,15 @@ pipelines.track({
 });
 ```
 
-`event` is required, along with at least one of `userId`, `anonymousId` or `groupId`.
+`event` is required, along with at least one of `userId`, `anonymousId` or `groupId`. To attribute an event to a group alone, pass only its `groupId`:
+
+```js
+pipelines.track({
+  groupId: "acme-co",
+  event: "Plan Changed",
+  properties: { plan: "enterprise" },
+});
+```
 
 ### pipelines.page(payload)
 

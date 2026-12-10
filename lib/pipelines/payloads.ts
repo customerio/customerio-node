@@ -17,6 +17,16 @@ export type PipelinesIdentifier =
   | { anonymousId: string; userId?: string | number };
 
 /**
+ * A track call identifies who the event belongs to via at least one of
+ * `userId`, `anonymousId` or `groupId`. With only a `groupId`, the event is
+ * attributed to that group alone. `groupId` is optional on every member, so
+ * `payload.groupId` reads as `string | undefined` on any track payload.
+ */
+export type TrackIdentifier =
+  | (PipelinesIdentifier & { groupId?: string })
+  | { groupId: string; userId?: string | number; anonymousId?: string };
+
+/**
  * Server-side subset of the Segment/Pipelines `context` object.
  *
  * `app`, `device`, `network`, and `os` are intentionally omitted — those
@@ -103,7 +113,7 @@ export type IdentifyPayload = PipelinesIdentifier &
     traits?: Record<string, unknown>;
   };
 
-export type TrackPayload = PipelinesIdentifier &
+export type TrackPayload = TrackIdentifier &
   PipelinesCommon & {
     event: string;
     properties?: Record<string, unknown>;
