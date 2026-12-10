@@ -1297,6 +1297,63 @@ api.scheduleNewsletter(8, { scheduled_at: 1719792000, timezone: "America/New_Yor
   - _timezone_: IANA timezone the scheduled time is expressed in (required)
   - Optional: `tz_match_enabled`, `rate_limit_email_rate`, `rate_limit_time_period`, `rate_limit_spread`
 
+### api.triggerNewsletter(newsletterId, data, recipients, options)
+
+Trigger a repeatable send (an API-triggered newsletter) and optionally provide data to populate liquid placeholders in the message, as `{{trigger.<property>}}`. Returns `{ id }`, the trigger ID.
+
+```javascript
+api.triggerNewsletter(3, { headline: "Roadrunner spotted" }, { segment: { id: 7 } });
+api.triggerNewsletter(3, undefined, { ids: ["id1", "id4"], id_ignore_missing: true });
+api.triggerNewsletter(3); // the people who match the repeatable send's conditions
+```
+
+`recipients` works as in `triggerBroadcast`: one of `ids`, `emails`, `phones`, `per_user_data` or `data_file_url` with its `*_ignore_missing` / `*_add_duplicates` flags, or else conditions sent as `recipients`. Each person must already exist; the trigger cannot create people. Leave `recipients` out to send to the people who match the conditions of the repeatable send. The parameters are positional: to pass `recipients` without `data`, pass `undefined` for `data`.
+
+Pass `options` to schedule the trigger, set when it expires, pace it, or narrow the audience with a `filter`:
+
+```javascript
+api.triggerNewsletter(
+  3,
+  undefined,
+  { ids: ["id1", "id4"] },
+  {
+    scheduled_at: 1796128200, // Unix seconds; omit or 0 to send immediately
+    expires_after: 3600,
+    rate_limit: { rate: 1000, period: "hour" },
+    filter: { device_attribute: { field: "id", operator: "exists" } },
+  },
+);
+```
+
+- `scheduled_at`: Unix timestamp in seconds. The API refuses one more than 5 minutes in the past. Lists and `data_file_url` set the audience when the API receives the request; a `recipients` filter sets it when the trigger sends.
+- `expires_after`: seconds after the send starts that the trigger expires, up to 2592000 (30 days). Omit or `0` to use the expiry of the repeatable send; a paced trigger with no expiry anywhere expires after 30 days.
+- `rate_limit`: `{ rate, period, spread }`, the most people who get the message per `period` (`"minute"`, `"hour"` or `"day"`). Omit it to use the rate limit of the repeatable send.
+- `filter`: limits the audience to the people who also match it, checked when the trigger sends. Send it with `recipients`, a non-empty list or `data_file_url`.
+
+The API refuses the trigger with a `400` when the newsletter is not an active repeatable send (a one-time send, for example) or is paused, a `404` when the newsletter does not exist, a `422` for a validation error, no audience and no conditions on the repeatable send, or a repeatable send that uses the Daily ramp rate limit, and a `429` past 1 trigger request every 10 seconds (across the workspace's repeatable sends and broadcasts) or 5 unfinished triggers for the repeatable send.
+
+#### Options
+
+- **newsletterId**: The ID of the repeatable send (required)
+- **data**: Object (optional)
+- **recipients**: Object (optional)
+- **options**: Object (optional): `scheduled_at`, `expires_after`, `rate_limit`, `filter`
+
+### api.cancelNewsletterTrigger(newsletterId, triggerId)
+
+Cancel a trigger you sent to a repeatable send. A trigger that has not started never sends; one that is sending with a rate limit stops at its next batch. Cancelling a trigger that is already cancelled succeeds and returns the time of the first cancel. Returns `{ id, cancelled_at }` (Unix seconds).
+
+```javascript
+api.cancelNewsletterTrigger(3, 12);
+```
+
+The API responds `409` if the trigger already ended or expired, or is sending without a rate limit, and `404` if the trigger does not exist for this repeatable send.
+
+#### Options
+
+- **newsletterId**: The ID of the repeatable send you triggered (required)
+- **triggerId**: The trigger ID returned by `triggerNewsletter` (required)
+
 ### api.createNewsletterLanguage(newsletterId, data)
 
 Add a language (translation) to a newsletter. `language` is required, and the required content fields depend on the newsletter's channel (e.g. an email newsletter requires `subject` and `body`).
