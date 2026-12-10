@@ -301,6 +301,9 @@ test('TrackPayload types a groupId-only call and still requires an identifier', 
   const groupOnlyIdentify: BatchItem = { type: 'identify', groupId: 'g1' };
 
   t.is(groupOnly.groupId, 'g1');
+  const groupIdOf = (payload: TrackPayload) => payload.groupId;
+  t.is(groupIdOf(personAndGroup), 'g1');
+  t.is(groupIdOf({ userId: 'u1', event: 'Plan Changed' }), undefined);
   t.is(groupOnlyItem.type, 'track');
   t.is(personAndGroup.userId, 'u1');
   t.is([noIdentifier, noIdentifierItem, groupOnlyIdentify].length, 3);
