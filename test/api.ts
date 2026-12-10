@@ -153,6 +153,41 @@ test('#sendEmail: override body: success', (t) => {
   t.is(req.message.transactional_message_id, 1);
 });
 
+test('#sendEmail: no identifiers: key absent from the body', (t) => {
+  sinon.stub(t.context.client.request, 'post');
+  let req = new SendEmailRequest({ to: 'test@example.com', transactional_message_id: 1 });
+  t.context.client.sendEmail(req);
+  const [uri, body] = (t.context.client.request.post as SinonStub).lastCall.args;
+  t.is(uri, `${RegionUS.apiUrl}/send/email`);
+  t.false('identifiers' in body);
+  t.false('identifiers' in JSON.parse(JSON.stringify(body)));
+  t.is(body.to, 'test@example.com');
+  t.is(body.transactional_message_id, 1);
+});
+
+test('#sendEmail: no identifiers without a template: key absent from the body', (t) => {
+  let req = new SendEmailRequest({
+    to: 'test@example.com',
+    from: 'admin@example.com',
+    subject: 'This is a test',
+    body: 'Hi there!',
+  });
+  t.false('identifiers' in req.message);
+});
+
+test('#sendEmail: identifiers given: body unchanged', (t) => {
+  let req = new SendEmailRequest({
+    to: 'test@example.com',
+    identifiers: { email: 'test@example.com' },
+    transactional_message_id: 1,
+    message_data: { a: 1 },
+  });
+  t.is(
+    JSON.stringify(req.message),
+    '{"to":"test@example.com","identifiers":{"email":"test@example.com"},"headers":{},"message_data":{"a":1},"transactional_message_id":1}',
+  );
+});
+
 test('sendPush: passing in a plain object throws an error', (t) => {
   sinon.stub(t.context.client.request, 'post');
 

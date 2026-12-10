@@ -18,7 +18,13 @@ export type CioIdIdentifier = { cio_id: string };
 
 export type SendEmailRequestRequiredOptions = {
   to: string;
-  identifiers: Identifiers | CioIdIdentifier;
+  /**
+   * The person the message is for. Optional for email: leave it out when `to` is
+   * a single address and Customer.io uses that address as the person's `email`
+   * identifier. Required when `to` lists several addresses or uses Liquid: the
+   * API answers 400 without it then.
+   */
+  identifiers?: Identifiers | CioIdIdentifier;
 };
 
 export type SendEmailRequestOptionalOptions = Partial<{
@@ -115,7 +121,8 @@ export class SendEmailRequest {
     Object.defineProperty(this, SEND_EMAIL_BRAND, { value: true });
     this.message = {
       to: opts.to,
-      identifiers: opts.identifiers,
+      // Left out of the body when unset, so the API can use `to` instead.
+      ...(opts.identifiers !== undefined ? { identifiers: opts.identifiers } : {}),
       headers: opts.headers || {},
       ...pickDefined(opts, EMAIL_OPTIONAL_KEYS),
     };

@@ -197,6 +197,18 @@ test('sendEmail accepts options or a SendEmailRequest', async (t) => {
   t.deepEqual(JSON.parse(init.body as string), req.message);
 });
 
+test('sendEmail without identifiers leaves the key out of the body', async (t) => {
+  const cio = new CustomerIO({ apiKey: usKey });
+
+  await cio.sendEmail({ to: 'a@example.com', transactional_message_id: 5 });
+  const { uri, init } = lastCall(t.context.fetchStub);
+  t.is(uri, `${RegionUS.apiUrl}/send/email`);
+  const body = JSON.parse(init.body as string);
+  t.false('identifiers' in body);
+  t.is(body.to, 'a@example.com');
+  t.is(body.transactional_message_id, 5);
+});
+
 test('other send methods go to the App API', async (t) => {
   const cio = new CustomerIO({ apiKey: usKey });
   const identifiers = { id: 'user_123' };
