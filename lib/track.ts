@@ -478,14 +478,24 @@ export class TrackClient {
    * in-app, Slack, or webhook — to the `/metrics` endpoint. The valid `metric`
    * values depend on the delivery's channel.
    *
-   * @param data Metric payload. `delivery_id` is required; optionally include
-   *   `metric`, `timestamp`, `recipient`, `reason`, and `href`.
+   * @param data Metric payload. `delivery_id` and `metric` are required; optionally
+   *   include `timestamp`, `recipient`, `reason`, and `href`.
    * @returns The parsed JSON response body.
-   * @throws {MissingParamError} If `data.delivery_id` is empty.
+   * @throws {MissingParamError} If `data.delivery_id` or `data.metric` is empty,
+   *   before anything is sent: the API refuses a metric without either.
    */
   reportMetric(data: MetricRequestData = {}) {
     if (isEmpty(data.delivery_id)) {
       throw new MissingParamError('data.delivery_id');
+    }
+
+    // Older payloads that name the metric `event`, or wrap the fields in
+    // `payload`, are still accepted by the endpoint, so only a call the API
+    // would refuse is stopped here.
+    const legacy = data as { event?: unknown; payload?: unknown };
+    const legacyEvent = data.metric === undefined && typeof legacy.event === 'string' && legacy.event !== '';
+    if (isEmpty(data.metric) && !legacyEvent && legacy.payload === undefined) {
+      throw new MissingParamError('metric');
     }
 
     return this.request.post(`${this.trackRoot}/metrics`, data);

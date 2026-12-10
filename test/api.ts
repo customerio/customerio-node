@@ -20,6 +20,7 @@ import {
   SendInAppRequest,
 } from '../lib/api';
 import { RegionUS, RegionEU } from '../lib/regions';
+import { MissingParamError } from '../lib/utils';
 import type { BroadcastTriggerFilter, Filter, ObjectFilter } from '../lib/types';
 import { IdentifierType, FilterOperator } from '../lib/types';
 
@@ -3217,9 +3218,49 @@ test('#createImport: posts the wrapped import body and validates', (t) => {
     data_file_url: 'https://example.com/people.csv',
     type: 'people' as const,
     identifier: 'email' as const,
+    name: 'Q3 signups',
   };
   t.context.client.createImport(imp);
   t.true(post.calledWith(`${API}/imports`, { import: imp }));
+});
+
+test('#createImport: throws before sending when name is missing or empty', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const base = {
+    data_file_url: 'https://example.com/people.csv',
+    type: 'people' as const,
+    identifier: 'email' as const,
+  };
+
+  for (const imp of [base, { ...base, name: '' }, { ...base, name: null as unknown as string }]) {
+    const error = t.throws(() => t.context.client.createImport(imp), { instanceOf: MissingParamError });
+    t.is(error?.message, 'name is required');
+  }
+  t.false(post.called);
+});
+
+test('#createImport: sends a valid import body exactly as given', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const imp: ImportInput = {
+    data_file_url: 'https://example.com/people.csv',
+    type: 'people',
+    identifier: 'email',
+    name: 'Q3 signups',
+    data_to_process: 'all',
+  };
+  const spaces: ImportInput = { data_file_url: 'https://example.com/people.csv', type: 'people', name: ' ' };
+
+  t.context.client.createImport(imp);
+  t.context.client.createImport(spaces);
+
+  t.is(post.callCount, 2);
+  t.is(post.firstCall.args[0], `${API}/imports`);
+  t.is((post.firstCall.args[1] as { import: ImportInput }).import, imp);
+  t.is(
+    JSON.stringify(post.firstCall.args[1]),
+    '{"import":{"data_file_url":"https://example.com/people.csv","type":"people","identifier":"email","name":"Q3 signups","data_to_process":"all"}}',
+  );
+  t.is((post.secondCall.args[1] as { import: ImportInput }).import, spaces);
 });
 
 test('#createImport: posts a device import', (t) => {
