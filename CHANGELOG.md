@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.13.0](https://github.com/customerio/customerio-node/compare/v5.12.0...v5.13.0) (2026-12-10)
+
+
+### Features
+
+* **customers:** list opted-out people ([#315](https://github.com/customerio/customerio-node/issues/315)) ([d309d79](https://github.com/customerio/customerio-node/commit/d309d7947f894bf83e6a8fbca3a15ae78c7acd68))
+* **imports:** accept geoset imports ([#312](https://github.com/customerio/customerio-node/issues/312)) ([1bb5be4](https://github.com/customerio/customerio-node/commit/1bb5be45fb9e38bb1fd78a96af160b6de0cc358a))
+* **newsletters:** trigger a repeatable send and cancel its triggers ([#313](https://github.com/customerio/customerio-node/issues/313)) ([472883e](https://github.com/customerio/customerio-node/commit/472883ea8af38f5ca67577dbc5ef6ef901530eab))
+* **pipelines:** accept a track call with only a groupId ([#311](https://github.com/customerio/customerio-node/issues/311)) ([c00d9d9](https://github.com/customerio/customerio-node/commit/c00d9d93c1d5668b8ce940d5315eea0874d22864))
+* **pipelines:** accept sentAt and originalTimestamp on pipelines calls ([#307](https://github.com/customerio/customerio-node/issues/307)) ([864e043](https://github.com/customerio/customerio-node/commit/864e04326a7facefadb57f096a6723cac39fe1f2))
+
 ## [5.12.0](https://github.com/customerio/customerio-node/compare/v5.11.0...v5.12.0) (2026-12-09)
 
 
