@@ -2506,16 +2506,32 @@ if (deviceImport.error_export_id) {
 
 The import also has `error_download_url`. It is the App API route that `api.downloadExport` calls, so it needs your App API key and opening it directly returns a 401.
 
+Import geofences into a geofence set that already exists in your workspace with a geoset import:
+
+```javascript
+api.createImport({
+  data_file_url: "https://example.com/fences.geojson",
+  type: "geoset",
+  geoset_id: "12",
+  geoset_mode: "merge",
+  name: "Store fences",
+});
+```
+
+The file can be CSV, GeoJSON or GeoJSONL. Customer.io doesn't check the set when it accepts your request, so a request with an ID that doesn't match a set still succeeds, and the import fails afterward. Look up the import with `api.getImport(id)` to confirm that it succeeded.
+
 #### Options
 
 - **importData**: The import definition
-  - _data_file_url_: URL of the CSV file to import (required)
-  - _type_: `"people"` / `"event"` / `"object"` / `"relationship"` / `"device"` (required)
-  - _identifier_: Which column keys the rows — `"id"`/`"email"` for people, events & devices; `"id"`/`"email"`/`"cio_id"` for relationships (required by the API for every type except `"object"`)
+  - _data_file_url_: URL of the CSV file to import (required); for `"geoset"`, a CSV, GeoJSON or GeoJSONL file of geofences
+  - _type_: `"people"` / `"event"` / `"object"` / `"relationship"` / `"device"` / `"geoset"` (required)
+  - _identifier_: Which column keys the rows — `"id"`/`"email"` for people, events & devices; `"id"`/`"email"`/`"cio_id"` for relationships (required by the API for every type except `"object"` and `"geoset"`; the API refuses it for `"geoset"`)
   - _object_type_id_: Required when `type` is `"object"`
   - _name_: Display name (required by the API)
   - _description_: Description of the import
-  - _people_to_process_ / _data_to_process_: `"all"` / `"only_existing"` / `"only_new"` (mutually exclusive; the API refuses both for device imports)
+  - _people_to_process_ / _data_to_process_: `"all"` / `"only_existing"` / `"only_new"` (mutually exclusive; the API refuses both for device and `"geoset"` imports)
+  - _geoset_id_: The ID of the geofence set to import geofences into (required when `type` is `"geoset"`)
+  - _geoset_mode_: `"merge"` (default) adds new geofences and updates existing ones; `"replace"` replaces all the geofences already in the set with the ones you import. In both modes, a geofence whose `external_id` matches an existing geofence updates it in every set it belongs to
 
 ### api.getImport(importId)
 
