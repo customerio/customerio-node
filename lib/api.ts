@@ -769,19 +769,19 @@ export type MessageOptions = {
   get_tracked_responses?: boolean;
 };
 
-/** What a CSV import loads. */
-export type ImportType = 'people' | 'event' | 'object' | 'relationship' | 'device';
+/** What an import loads. `geoset` imports geofences into a geofence set. */
+export type ImportType = 'people' | 'event' | 'object' | 'relationship' | 'device' | 'geoset';
 
 /** Which records an import processes. */
 export type ImportProcessScope = 'all' | 'only_existing' | 'only_new';
 
-/** Definition for creating a CSV import via {@link APIClient.createImport}. */
+/** Definition for creating an import via {@link APIClient.createImport}. */
 export type ImportInput = {
-  /** URL of the CSV file to import (required). */
+  /** URL of the CSV file to import (required). For `geoset` imports, the URL of the CSV, GeoJSON, or GeoJSONL file of geofences you want to import. */
   data_file_url: string;
-  /** What the CSV loads (required). */
+  /** What the file loads (required). */
   type: ImportType;
-  /** Which identifier the CSV keys rows by. `id`/`email` for people, events & devices; `id`/`email`/`cio_id` for relationships. The API requires it for every type except `object`. */
+  /** Which identifier the CSV keys rows by. `id`/`email` for people, events & devices; `id`/`email`/`cio_id` for relationships. The API requires it for every type except `object`. Not used for `geoset` imports. */
   identifier?: 'id' | 'email' | 'cio_id';
   /** Object type id — required when `type` is `object`. */
   object_type_id?: string | number;
@@ -789,10 +789,24 @@ export type ImportInput = {
   name?: string;
   /** Description of the import. */
   description?: string;
-  /** For people imports: which profiles to process. Mutually exclusive with `data_to_process`. The API refuses it for device imports. */
+  /** For people imports: which profiles to process. Mutually exclusive with `data_to_process`. The API refuses it for device imports. Not used for `geoset` imports. */
   people_to_process?: ImportProcessScope;
-  /** For object/relationship imports: which records to process. Mutually exclusive with `people_to_process`. The API refuses it for device imports. */
+  /** For object/relationship imports: which records to process. Mutually exclusive with `people_to_process`. The API refuses it for device imports. Not used for `geoset` imports. */
   data_to_process?: ImportProcessScope;
+  /**
+   * The ID of the geofence set you want to import geofences into. Required when `type` is `geoset`.
+   * The set must already exist in your workspace. Customer.io doesn't check the set when it accepts your request,
+   * so a request with an ID that doesn't match a set still succeeds, and the import fails afterward with an error
+   * that the geoset doesn't exist. Look up the import with {@link APIClient.getImport} to confirm that it succeeded.
+   */
+  geoset_id?: string;
+  /**
+   * For `geoset` imports: how the import treats geofences that are already in the set. Defaults to `merge`.
+   * `merge` adds new geofences and updates existing ones. `replace` replaces all the geofences already in the set
+   * with the ones you import. In both modes, a geofence with an `external_id` that matches an existing geofence
+   * updates that geofence in every set it belongs to.
+   */
+  geoset_mode?: 'merge' | 'replace';
 };
 
 /** A single attribute-metadata update for {@link APIClient.batchUpdateAttributes}. */
@@ -4785,9 +4799,9 @@ export class APIClient {
   }
 
   /**
-   * Start a CSV import.
+   * Start an import: people, events, objects, relationships or devices from a CSV file, or geofences into a geofence set.
    *
-   * @param importData The import definition. `data_file_url` and `type` are required, and the API also requires `name`. See {@link ImportInput}.
+   * @param importData The import definition. `data_file_url` and `type` are required, and the API also requires `name` (and `geoset_id` for a `geoset` import). See {@link ImportInput}.
    * @returns The parsed JSON response body (`{ import: {...} }`).
    * @throws {MissingParamError} If `importData` is missing/not an object, or `data_file_url`/`type` is empty.
    */

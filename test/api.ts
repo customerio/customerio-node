@@ -2,7 +2,7 @@ import type { TestFn } from 'ava';
 import avaTest from 'ava';
 import type { SinonStub } from 'sinon';
 import sinon from 'sinon';
-import type { DeliveryExportRequestOptions, MessageDeliveriesExportOptions } from '../lib/api';
+import type { DeliveryExportRequestOptions, ImportInput, MessageDeliveriesExportOptions } from '../lib/api';
 import {
   APIClient,
   DeliveryExportMetric,
@@ -3050,6 +3050,35 @@ test('#createImport: posts a device import', (t) => {
   };
   t.context.client.createImport(imp);
   t.true(post.calledWith(`${API}/imports`, { import: imp }));
+});
+
+test('#createImport: posts a geoset import', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const imp: ImportInput = {
+    data_file_url: 'https://example.com/fences.geojson',
+    type: 'geoset',
+    geoset_id: '12',
+    geoset_mode: 'replace',
+    name: 'Store fences',
+  };
+  t.context.client.createImport(imp);
+  t.true(post.calledWith(`${API}/imports`, { import: imp }));
+
+  const merge: ImportInput = {
+    data_file_url: 'https://example.com/fences.csv',
+    type: 'geoset',
+    geoset_id: '12',
+    geoset_mode: 'merge',
+  };
+  const other: ImportInput = {
+    data_file_url: 'https://example.com/fences.csv',
+    type: 'geoset',
+    geoset_id: '12',
+    // @ts-expect-error geoset_mode is merge or replace
+    geoset_mode: 'add',
+  };
+  t.is(merge.geoset_mode, 'merge');
+  t.is(other.geoset_mode as string, 'add');
 });
 
 test('#getImport: gets a single import and validates', (t) => {
