@@ -2596,7 +2596,7 @@ The file can be CSV, GeoJSON or GeoJSONL. Customer.io doesn't check the set when
   - _type_: `"people"` / `"event"` / `"object"` / `"relationship"` / `"device"` / `"geoset"` (required)
   - _identifier_: Which column keys the rows — `"id"`/`"email"` for people, events & devices; `"id"`/`"email"`/`"cio_id"` for relationships (required by the API for every type except `"object"` and `"geoset"`; the API refuses it for `"geoset"`)
   - _object_type_id_: Required when `type` is `"object"`
-  - _name_: Display name (required by the API)
+  - _name_: Display name (required; the method throws a `MissingParamError` before sending when it is missing or an empty string)
   - _description_: Description of the import
   - _people_to_process_ / _data_to_process_: `"all"` / `"only_existing"` / `"only_new"` (mutually exclusive; the API refuses both for device and `"geoset"` imports)
   - _geoset_id_: The ID of the geofence set to import geofences into (required when `type` is `"geoset"`)

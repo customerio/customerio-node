@@ -795,7 +795,7 @@ export type ImportInput = {
   identifier?: 'id' | 'email' | 'cio_id';
   /** Object type id — required when `type` is `object`. */
   object_type_id?: string | number;
-  /** Display name. The API requires it and refuses an import without one. */
+  /** Display name. The API requires it, and {@link APIClient.createImport} throws a `MissingParamError` before sending when it is missing or an empty string. */
   name?: string;
   /** Description of the import. */
   description?: string;
@@ -4986,9 +4986,9 @@ export class APIClient {
   /**
    * Start an import: people, events, objects, relationships or devices from a CSV file, or geofences into a geofence set.
    *
-   * @param importData The import definition. `data_file_url` and `type` are required, and the API also requires `name` (and `geoset_id` for a `geoset` import). See {@link ImportInput}.
+   * @param importData The import definition. `data_file_url`, `type` and `name` are required (and the API also requires `geoset_id` for a `geoset` import). See {@link ImportInput}.
    * @returns The parsed JSON response body (`{ import: {...} }`).
-   * @throws {MissingParamError} If `importData` is missing/not an object, or `data_file_url`/`type` is empty.
+   * @throws {MissingParamError} If `importData` is missing/not an object, `data_file_url`/`type` is empty, or `name` is missing or an empty string.
    */
   createImport(importData: ImportInput) {
     if (importData == null || typeof importData !== 'object') {
@@ -5001,6 +5001,12 @@ export class APIClient {
 
     if (isEmpty(importData.type)) {
       throw new MissingParamError('importData.type');
+    }
+
+    // The API refuses a missing or empty name but accepts one of spaces, so
+    // this check doesn't trim.
+    if (importData.name == null || importData.name === '') {
+      throw new MissingParamError('name');
     }
 
     return this.request.post(`${this.apiRoot}/imports`, { import: importData });

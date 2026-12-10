@@ -54,7 +54,11 @@ export interface PushRequestData {
 export interface MetricRequestData {
   /** The `CIO-Delivery-ID` of the message the metric applies to. */
   delivery_id?: string;
-  /** The metric/event being reported. Channel-specific. */
+  /**
+   * The metric/event being reported. Channel-specific. The API requires it, and
+   * {@link TrackClient.reportMetric} throws a `MissingParamError` before sending
+   * when it is empty.
+   */
   metric?: string;
   /** The unix timestamp (seconds) when the event occurred. */
   timestamp?: number;

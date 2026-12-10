@@ -302,7 +302,7 @@ cio.reportMetric({
 
 #### Options
 
-- **data**: Metric payload. `delivery_id` is required; `metric`, `timestamp`, `recipient`, `reason`, and `href` are optional. Valid `metric` values depend on the delivery's channel.
+- **data**: Metric payload. `delivery_id` and `metric` are required (the method throws a `MissingParamError` before sending when either is empty); `timestamp`, `recipient`, `reason`, and `href` are optional. Valid `metric` values depend on the delivery's channel.
 
 ### cio.getAccountRegion()
 

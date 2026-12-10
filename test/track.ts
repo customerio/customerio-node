@@ -3,6 +3,8 @@ import avaTest from 'ava';
 import type { SinonStub } from 'sinon';
 import sinon from 'sinon';
 import { TrackClient } from '../lib/track';
+import type { MetricRequestData } from '../lib/request';
+import { MissingParamError } from '../lib/utils';
 import { RegionUS, RegionEU } from '../lib/regions';
 import { IdentifierType } from '../lib/types';
 
@@ -502,6 +504,58 @@ test('#reportMetric throws when delivery_id is missing', (t) => {
   t.throws(() => t.context.client.reportMetric({ metric: 'opened' }), {
     message: 'data.delivery_id is required',
   });
+});
+
+test('#reportMetric throws before sending when metric is missing or empty', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+
+  for (const data of [
+    { delivery_id: 'abc' },
+    { delivery_id: 'abc', metric: '' },
+    { delivery_id: 'abc', metric: '  ' },
+    { delivery_id: 'abc', metric: null as unknown as string },
+    { delivery_id: 'abc', event: '' } as MetricRequestData,
+    { delivery_id: 'abc', event: 7 } as MetricRequestData,
+    { delivery_id: 'abc', metric: '', event: 'opened' } as MetricRequestData,
+  ]) {
+    const error = t.throws(() => t.context.client.reportMetric(data), { instanceOf: MissingParamError });
+    t.is(error?.message, 'metric is required');
+  }
+  t.false(post.called);
+});
+
+test('#reportMetric sends a valid metric body exactly as given', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const data = {
+    delivery_id: 'abc',
+    metric: 'clicked',
+    timestamp: 1613063089,
+    recipient: 'a@example.com',
+    href: 'https://example.com',
+  };
+
+  t.context.client.reportMetric(data);
+
+  t.true(post.calledOnce);
+  t.is(post.firstCall.args[0], 'https://track.customer.io/api/v1/metrics');
+  t.is(post.firstCall.args[1], data);
+  t.is(
+    JSON.stringify(post.firstCall.args[1]),
+    '{"delivery_id":"abc","metric":"clicked","timestamp":1613063089,"recipient":"a@example.com","href":"https://example.com"}',
+  );
+});
+
+test('#reportMetric still sends the older event and payload shapes as given', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const event = { delivery_id: 'abc', event: 'opened' } as MetricRequestData;
+  const wrapped = { delivery_id: 'abc', payload: { delivery_id: 'abc', metric: 'opened' } } as MetricRequestData;
+
+  t.context.client.reportMetric(event);
+  t.context.client.reportMetric(wrapped);
+
+  t.is(post.callCount, 2);
+  t.is(post.firstCall.args[1], event);
+  t.is(post.secondCall.args[1], wrapped);
 });
 
 test('#unsubscribe posts to the root-level /unsubscribe path', (t) => {
