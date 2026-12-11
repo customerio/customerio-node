@@ -115,6 +115,100 @@ api
   .catch((err) => console.log(err.statusCode, err.message));
 ```
 
+#### SMS
+
+Create a new `SendSMSRequest` object containing:
+
+- `transactional_message_id`: the ID or trigger name of the transactional message you want to send.
+- an `identifiers` object containing the `id` or `email` of your recipient. If the profile does not exist, Customer.io will create it.
+- `to`: the phone number to send the SMS to, in E.164 format (like `+15551234567`) or Liquid that renders to one.
+- a `message_data` object containing properties that you want reference in your message using Liquid.
+
+Use `sendSMS` referencing your request to send a transactional message. [Learn more about transactional messages](https://customer.io/docs/transactional-api).
+
+```javascript
+const { APIClient, SendSMSRequest, RegionUS, RegionEU } = require("customerio-node");
+const api = new APIClient("app-key", { region: RegionUS });
+
+const request = new SendSMSRequest({
+  to: "+15558675309",
+  transactional_message_id: "3",
+  message_data: {
+    confirmation_code: "123456",
+  },
+  identifiers: {
+    id: "2",
+  },
+});
+
+api
+  .sendSMS(request)
+  .then((res) => console.log(res))
+  .catch((err) => console.log(err.statusCode, err.message));
+```
+
+#### In-app
+
+Create a new `SendInAppRequest` object containing:
+
+- `transactional_message_id`: the ID or trigger name of the transactional message you want to send.
+- an `identifiers` object containing the `id` or `email` of your recipient. If the profile does not exist, Customer.io will create it.
+- a `message_data` object containing properties that you want reference in your message using Liquid.
+
+Use `sendInApp` referencing your request to send a transactional message. [Learn more about transactional messages](https://customer.io/docs/transactional-api).
+
+```javascript
+const { APIClient, SendInAppRequest, RegionUS, RegionEU } = require("customerio-node");
+const api = new APIClient("app-key", { region: RegionUS });
+
+const request = new SendInAppRequest({
+  transactional_message_id: "4",
+  message_data: {
+    order_id: "ORD-5678",
+  },
+  identifiers: {
+    id: "2",
+  },
+});
+
+api
+  .sendInApp(request)
+  .then((res) => console.log(res))
+  .catch((err) => console.log(err.statusCode, err.message));
+```
+
+#### Inbox
+
+Create a new `SendInboxMessageRequest` object containing:
+
+- `transactional_message_id`: the ID or trigger name of the transactional message you want to send.
+- an `identifiers` object containing the `id` or `email` of your recipient. If the profile does not exist, Customer.io will create it.
+- a `message_data` object containing properties that you want reference in your message using Liquid.
+
+Use `sendInboxMessage` referencing your request to send a transactional message. [Learn more about transactional messages](https://customer.io/docs/transactional-api).
+
+```javascript
+const { APIClient, SendInboxMessageRequest, RegionUS, RegionEU } = require("customerio-node");
+const api = new APIClient("app-key", { region: RegionUS });
+
+const request = new SendInboxMessageRequest({
+  transactional_message_id: "5",
+  message_data: {
+    order_id: "ORD-5678",
+  },
+  identifiers: {
+    id: "2",
+  },
+});
+
+api
+  .sendInboxMessage(request)
+  .then((res) => console.log(res))
+  .catch((err) => console.log(err.statusCode, err.message));
+```
+
+The one-key `CustomerIO` client from the [README quick start](../README.md#quick-start) has the same `sendSMS`, `sendInApp` and `sendInboxMessage` methods. It takes either a request object like the ones above or its plain options, for example `cio.sendSMS({ to: "+15558675309", transactional_message_id: "3", identifiers: { id: "2" } })`.
+
 ### api.triggerBroadcast(campaign_id, data, recipients, options)
 
 Trigger an email broadcast using the broadcast ID. You can also optionally pass along custom data that will be merged with the liquid template, and additional conditions to filter recipients.
