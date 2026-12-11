@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.13.2](https://github.com/customerio/customerio-node/compare/v5.13.1...v5.13.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* check required fields before sending ([#318](https://github.com/customerio/customerio-node/issues/318)) ([4f89fbe](https://github.com/customerio/customerio-node/commit/4f89fbe2d8f1785ea49fef8a3c3e020356829ff6))
+
 ## [5.13.1](https://github.com/customerio/customerio-node/compare/v5.13.0...v5.13.1) (2026-12-10)
 
 
