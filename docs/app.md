@@ -1242,6 +1242,7 @@ api.createNewsletter({
 - **data**: The newsletter definition
   - _name_: The newsletter's name, ≤190 characters (required)
   - _recipients_: An audience filter selecting who receives the newsletter (required)
+  - _trigger_mode_: `"api"` to create a repeatable send that you trigger through the API, or `"none"` (the default) for a one-time send. A repeatable send is not active when you create it; see `activateNewsletter`
   - Additional fields may be required depending on configuration (e.g. channel-specific `subject`/`body`, or `subscription_topic_id` when the subscription center is enabled)
 
 ### api.getNewsletter(newsletterId)
@@ -1402,6 +1403,32 @@ api.scheduleNewsletter(8, { scheduled_at: 1719792000, timezone: "America/New_Yor
   - _scheduled_at_: Unix timestamp (seconds) when the newsletter should send (required, must be in the future)
   - _timezone_: IANA timezone the scheduled time is expressed in (required)
   - Optional: `tz_match_enabled`, `rate_limit_email_rate`, `rate_limit_time_period`, `rate_limit_spread`
+
+### api.activateNewsletter(newsletterId)
+
+Activate a repeatable send so that you can trigger it. Create it with `trigger_mode: "api"` first; the API does not activate it when you create it. The request has no body. Returns `{ newsletter }`, with `trigger_activated_at` set to the activation time (Unix seconds).
+
+```javascript
+const { newsletter } = await api.createNewsletter({
+  name: "Order shipped",
+  trigger_mode: "api",
+  recipients: { and: [{ or: [{ segment: { id: 7 } }] }] },
+  type: "email",
+  subject: "Your order is on its way",
+  body: "<p>{{trigger.headline}}</p>",
+  from_id: 2,
+});
+await api.activateNewsletter(newsletter.id);
+await api.triggerNewsletter(newsletter.id, { headline: "Roadrunner spotted" });
+```
+
+The repeatable send needs a valid channel, at least one template, and a sender. Repeatable sends do not support test groups below 100 percent, an automatic winner, timezone match, send time optimization, test recipients, or daily rate limits; change those in the UI before you activate.
+
+The API refuses with a `400` when the newsletter is already active, is canceled, was not created with `trigger_mode` `"api"`, or uses a setting repeatable sends do not support, a `402` when the workspace's Flex wallet cannot pay for the send, and a `404` when the newsletter does not exist.
+
+#### Options
+
+- **newsletterId**: The ID of the repeatable send (required)
 
 ### api.triggerNewsletter(newsletterId, data, recipients, options)
 

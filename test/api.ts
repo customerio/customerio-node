@@ -1993,6 +1993,13 @@ test('#createNewsletter: posts the body', (t) => {
   t.true(post.calledWith(`${API}/newsletters`, {}));
 });
 
+test('#createNewsletter: sends trigger_mode as given', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const repeatable = { name: 'Weekly', trigger_mode: 'api', recipients: { and: [{ or: [{ segment: { id: 7 } }] }] } };
+  t.context.client.createNewsletter(repeatable);
+  t.true(post.calledOnceWithExactly(`${API}/newsletters`, repeatable));
+});
+
 test('#getNewsletter: gets one and validates', (t) => {
   const get = sinon.stub(t.context.client.request, 'get');
   t.throws(() => t.context.client.getNewsletter(''), { message: 'newsletterId is required' });
@@ -2222,6 +2229,16 @@ test('#cancelNewsletterTrigger: posts to triggers/{id}/cancel (no body) and vali
   t.deepEqual(post.lastCall.args, [
     `${API}/newsletters/${encodeURIComponent('3/')}/triggers/${encodeURIComponent('12 ')}/cancel`,
   ]);
+});
+
+test('#activateNewsletter: posts to activate (no body) and validates', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.throws(() => t.context.client.activateNewsletter(''), { message: 'newsletterId is required' });
+  t.false(post.called);
+  t.context.client.activateNewsletter(3);
+  t.true(post.calledOnceWithExactly(`${API}/newsletters/3/activate`));
+  t.context.client.activateNewsletter('3/');
+  t.deepEqual(post.lastCall.args, [`${API}/newsletters/${encodeURIComponent('3/')}/activate`]);
 });
 
 // --- Batch 7: Newsletters — localization & test groups (CDP-6271) ---
