@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.14.0](https://github.com/customerio/customerio-node/compare/v5.13.2...v5.14.0) (2026-12-16)
+
+
+### Features
+
+* **newsletters:** activate a repeatable send ([#321](https://github.com/customerio/customerio-node/issues/321)) ([2763d6f](https://github.com/customerio/customerio-node/commit/2763d6fae4f0dbdc61535028ef8636a210045171))
+
 ## [5.13.2](https://github.com/customerio/customerio-node/compare/v5.13.1...v5.13.2) (2026-12-11)
 
 
