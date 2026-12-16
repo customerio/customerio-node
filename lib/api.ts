@@ -3009,6 +3009,13 @@ export class APIClient {
   /**
    * Create a newsletter.
    *
+   * To create a repeatable send, a newsletter you trigger through the API, set `trigger_mode` to
+   * `api` (the default is `none`, a one-time send). The API does not activate it when you create
+   * it: call {@link APIClient.activateNewsletter}, then {@link APIClient.triggerNewsletter}. The
+   * API refuses a `trigger_mode` other than `none` or `api` with a `400`. Newsletter responses
+   * include `trigger_mode` and `trigger_activated_at` (Unix seconds, `null` until you activate a
+   * repeatable send).
+   *
    * @param data The newsletter definition.
    * @returns The parsed JSON response body.
    */
@@ -3258,6 +3265,35 @@ export class APIClient {
     }
 
     return this.request.post(`${this.resourceBase('newsletters', newsletterId)}/schedule`, data);
+  }
+
+  /**
+   * Activate a repeatable send (newsletter) so that you can trigger it with
+   * {@link APIClient.triggerNewsletter}. Create the repeatable send with `trigger_mode` set to
+   * `api` first ({@link APIClient.createNewsletter}); the API does not activate it when you create
+   * it. The API takes no request body.
+   *
+   * The repeatable send needs a valid channel, at least one template, and a sender. Repeatable
+   * sends do not support test groups below 100 percent, an automatic winner, timezone match, send
+   * time optimization, test recipients, or daily rate limits; change those in the UI before you
+   * activate.
+   *
+   * The API refuses with a `400` when the newsletter is already active, is canceled, was not
+   * created with `trigger_mode` `api`, or uses a setting repeatable sends do not support, with a
+   * `402` when the workspace's Flex wallet cannot pay for the send, and with a `404` when the
+   * newsletter does not exist.
+   *
+   * @param newsletterId The ID of the repeatable send (newsletter) to activate.
+   * @returns The parsed JSON response body (`{ newsletter }`, with `trigger_mode` `api` and
+   *   `trigger_activated_at` set to the activation time in Unix seconds).
+   * @throws {MissingParamError} If `newsletterId` is empty.
+   */
+  activateNewsletter(newsletterId: string | number) {
+    if (isEmpty(newsletterId)) {
+      throw new MissingParamError('newsletterId');
+    }
+
+    return this.request.post(`${this.resourceBase('newsletters', newsletterId)}/activate`);
   }
 
   /**
