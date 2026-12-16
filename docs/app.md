@@ -1233,7 +1233,8 @@ Create a newsletter. Both `name` and `recipients` (an audience filter) are requi
 ```javascript
 api.createNewsletter({
   name: "Weekly digest",
-  recipients: { segment: { id: 7 } },
+  // Segment conditions sit in an `or` array inside one outer `and` array.
+  recipients: { and: [{ or: [{ segment: { id: 7 } }] }] },
 });
 ```
 
