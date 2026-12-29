@@ -2875,16 +2875,18 @@ const { instance_id } = await api.startLiveNotification({
   - _app_identifier_: The bundle ID or package name of the app to start it on, when your workspace has more than one app
   - _push_payload_: `{ alert: { title, body, sound } }`, required for iOS
   - _deep_link_: A link to open when the person taps the activity
-  - _expiration_: Unix timestamp (seconds) at most 6 hours from now; defaults to 6 hours after the start
+  - _expiration_: Unix timestamp (seconds), at most 8 hours from now, for when Customer.io marks the activity `expired` and stops sending updates or ends for it. It doesn't change or remove anything on the phone (use `stale_date` for that). Omit it, or send `0` or a past time, to expire the activity 8 hours after it starts
+  - _stale_date_: Unix timestamp (seconds) for when the content goes out of date on an iPhone; iOS tells your app's widget, which chooses what to show. It must be in the future and at most 8 hours away; set it at least a few minutes ahead, because an iPhone doesn't show an activity that arrives already out of date. Android ignores it. A negative value, one more than 8 hours ahead or one that isn't in the future answers `400`
 
 ### api.updateLiveNotification(request)
 
-Push a new content state to a running activity. Without a `push_payload`, the update is silent.
+Push a new content state to a running activity. Without a `push_payload`, the update is silent. An update without `stale_date` clears the earlier one, so if you use it, send it with every update.
 
 ```javascript
 api.updateLiveNotification({
   instance_id,
   content_state: { status: "Out for delivery", segmentsTotal: 4, segmentsComplete: 3 },
+  stale_date: Math.floor(Date.now() / 1000) + 60 * 60,
 });
 ```
 
@@ -2896,6 +2898,7 @@ api.updateLiveNotification({
   - _attributes_: Static fields, for renderers that need them alongside the content state
   - _push_payload_: `{ alert: { title, body, sound } }`; an alert needs both `title` and `body`
   - _deep_link_: A link to open when the person taps the activity
+  - _stale_date_: Unix timestamp (seconds) for when the new content goes out of date on an iPhone, at most 8 hours from now; a past time means it's out of date as soon as it arrives. Android ignores it. A negative value or one more than 8 hours ahead answers `400`
 
 ### api.endLiveNotification(request)
 
