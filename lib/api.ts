@@ -979,6 +979,14 @@ export type EndLiveNotificationInput = {
   push_payload?: LiveNotificationPushPayload;
   /** A link to open when the person taps the activity. */
   deep_link?: string;
+  /**
+   * A unix timestamp (in seconds) for when iOS removes the ended activity from the Lock Screen, up
+   * to 4 hours in the future. Send `0` or a time in the past to remove it right away. If you leave
+   * it out, iOS decides when to remove it, and it can stay for up to 4 hours. Android ignores this
+   * field. The API answers `400` for a negative value or one more than 4 hours in the future (a
+   * timestamp in milliseconds, for example).
+   */
+  dismissal_date?: number;
 };
 
 type APIDefaults = RequestDefaults & { region: Region; url?: string; retry?: Partial<RetryOptions> };
@@ -5250,6 +5258,10 @@ export class APIClient {
 
   /**
    * End a running live notification, optionally with a final content state to show.
+   *
+   * On iPhone, the final content can stay on the Lock Screen for up to 4 hours; set
+   * `dismissal_date` to choose when iOS removes it. On Android, the SDK normally renders the final
+   * content as a non-ongoing notification.
    *
    * @param request The activity to end. `instance_id` is required. See {@link EndLiveNotificationInput}.
    * @returns The parsed JSON response body (`{ instance_id }`).
