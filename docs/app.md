@@ -2899,12 +2899,13 @@ api.updateLiveNotification({
 
 ### api.endLiveNotification(request)
 
-End a running activity, optionally with a final content state to show.
+End a running activity, optionally with a final content state to show. On iPhone, the final content can stay on the Lock Screen for up to 4 hours; set `dismissal_date` to choose when iOS removes it.
 
 ```javascript
 api.endLiveNotification({
   instance_id,
   content_state: { status: "Delivered", segmentsTotal: 4, segmentsComplete: 4 },
+  dismissal_date: Math.floor(Date.now() / 1000) + 15 * 60,
 });
 ```
 
@@ -2914,6 +2915,7 @@ api.endLiveNotification({
   - _instance_id_: The activity's instance ID (required)
   - _content_state_: The final content state; defaults to the last one you sent
   - _attributes_, _push_payload_, _deep_link_: As for `updateLiveNotification`
+  - _dismissal_date_: Unix timestamp (seconds) for when iOS removes the ended activity from the Lock Screen, at most 4 hours from now; `0` or a past time removes it right away. Omit it to let iOS decide (up to 4 hours). Android ignores it. A negative value or one more than 4 hours ahead answers `400`
 
 ### api.getLiveNotification(instanceId)
 

@@ -3551,6 +3551,29 @@ test('#endLiveNotification: posts the request and validates', (t) => {
   t.true(post.calledWith(`${API}/live_notifications/end`, request));
 });
 
+test('#endLiveNotification: sends dismissal_date when set, and the same body without it', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const url = `${API}/live_notifications/end`;
+  const base = { instance_id: '01JEXAMPLE0000000000000000', content_state: { status: 'Delivered' } };
+
+  t.context.client.endLiveNotification({ ...base, dismissal_date: 1796703600 });
+  t.deepEqual(post.lastCall.args, [url, { ...base, dismissal_date: 1796703600 }]);
+  t.is(
+    JSON.stringify(post.lastCall.args[1]),
+    '{"instance_id":"01JEXAMPLE0000000000000000","content_state":{"status":"Delivered"},"dismissal_date":1796703600}',
+  );
+
+  t.context.client.endLiveNotification({ ...base, dismissal_date: 0 });
+  t.deepEqual(post.lastCall.args, [url, { ...base, dismissal_date: 0 }]);
+
+  t.context.client.endLiveNotification(base);
+  t.deepEqual(post.lastCall.args, [url, base]);
+  t.is(
+    JSON.stringify(post.lastCall.args[1]),
+    '{"instance_id":"01JEXAMPLE0000000000000000","content_state":{"status":"Delivered"}}',
+  );
+});
+
 test('#getLiveNotification: gets the status and validates', (t) => {
   const get = sinon.stub(t.context.client.request, 'get');
   t.throws(() => t.context.client.getLiveNotification(''), { message: 'instanceId is required' });
