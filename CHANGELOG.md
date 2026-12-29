@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.16.0](https://github.com/customerio/customerio-node/compare/v5.15.0...v5.16.0) (2026-12-29)
+
+
+### Features
+
+* **live_notifications:** accept cio_id as a live notification identifier ([#330](https://github.com/customerio/customerio-node/issues/330)) ([eecfaee](https://github.com/customerio/customerio-node/commit/eecfaeebf5d8225f266ea692073f759edada7c04))
+
 ## [5.15.0](https://github.com/customerio/customerio-node/compare/v5.14.0...v5.15.0) (2026-12-29)
 
 
