@@ -3513,6 +3513,22 @@ test('#startLiveNotification: sends an internal (cio_id) identifier as given', (
   t.true(post.calledWith(`${API}/live_notifications/start`, request));
 });
 
+test('#startLiveNotification: sends a cio_id identifier as given', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const request = {
+    identifiers: { cio_id: '03000001' },
+    notification_type: 'com.example.order',
+    attributes: { order: '1001' },
+    content_state: { status: 'Packed' },
+  };
+  t.context.client.startLiveNotification(request);
+  t.true(post.calledWith(`${API}/live_notifications/start`, request));
+  t.is(
+    JSON.stringify(post.lastCall.args[1]),
+    '{"identifiers":{"cio_id":"03000001"},"notification_type":"com.example.order","attributes":{"order":"1001"},"content_state":{"status":"Packed"}}',
+  );
+});
+
 test('#startLiveNotification: sends stale_date when set, and the same body without it', (t) => {
   const post = sinon.stub(t.context.client.request, 'post');
   const url = `${API}/live_notifications/start`;
