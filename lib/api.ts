@@ -944,10 +944,23 @@ export type StartLiveNotificationInput = {
   /** A link to open when the person taps the activity. */
   deep_link?: string;
   /**
-   * When the activity expires, as a unix timestamp in seconds, at most 6 hours from now. Omit it
-   * (or send `0`) to expire the activity 6 hours after it starts.
+   * A unix timestamp (in seconds) for when Customer.io marks the activity `expired`, up to 8 hours
+   * in the future. After that, Customer.io doesn't send any more updates or ends for the activity.
+   * The expiration doesn't change or remove anything on the person's phone: to tell an iPhone when
+   * the content is out of date, use `stale_date`. If you omit it, or send `0` or a time in the past,
+   * the activity expires 8 hours after it starts.
    */
   expiration?: number;
+  /**
+   * A unix timestamp (in seconds) for when the activity's content goes out of date on an iPhone,
+   * like when a delivery should have arrived. It must be in the future, and no more than 8 hours
+   * away. At about that time, iOS tells your app's widget, and your widget chooses what to show.
+   * Set it at least a few minutes ahead, because an iPhone doesn't show an activity that arrives
+   * after its `stale_date`. Android ignores this field. The API answers `400` for a negative value,
+   * one more than 8 hours in the future (a timestamp in milliseconds, for example), or one that
+   * isn't in the future.
+   */
+  stale_date?: number;
 };
 
 /** The new content for a running activity, via {@link APIClient.updateLiveNotification}. */
@@ -965,6 +978,15 @@ export type UpdateLiveNotificationInput = {
   push_payload?: LiveNotificationPushPayload;
   /** A link to open when the person taps the activity. */
   deep_link?: string;
+  /**
+   * A unix timestamp (in seconds) for when the new content goes out of date on an iPhone, up to 8
+   * hours in the future. At about that time, iOS tells your app's widget, and your widget chooses
+   * what to show. If the time has already passed, the content is out of date as soon as it
+   * arrives. An update without `stale_date` clears the earlier one, so send it with every update.
+   * Android ignores this field. The API answers `400` for a negative value or one more than 8
+   * hours in the future (a timestamp in milliseconds, for example).
+   */
+  stale_date?: number;
 };
 
 /** The activity to end via {@link APIClient.endLiveNotification}. */
@@ -5237,7 +5259,8 @@ export class APIClient {
 
   /**
    * Push new content to a running live notification. The device re-renders the activity from the
-   * state you send, so send the full content state every time.
+   * state you send, so send the full content state every time. If you use `stale_date`, send it
+   * with every update too: an update without it clears the earlier one.
    *
    * @param request The activity and its new content. `instance_id` and `content_state` are
    *   required. See {@link UpdateLiveNotificationInput}.

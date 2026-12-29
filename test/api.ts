@@ -3513,6 +3513,31 @@ test('#startLiveNotification: sends an internal (cio_id) identifier as given', (
   t.true(post.calledWith(`${API}/live_notifications/start`, request));
 });
 
+test('#startLiveNotification: sends stale_date when set, and the same body without it', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const url = `${API}/live_notifications/start`;
+  const base = {
+    identifiers: { id: 'user_1' },
+    notification_type: 'com.example.order',
+    attributes: { order: '1001' },
+    content_state: { status: 'Packed' },
+  };
+
+  t.context.client.startLiveNotification({ ...base, stale_date: 1796703600 });
+  t.deepEqual(post.lastCall.args, [url, { ...base, stale_date: 1796703600 }]);
+  t.is(
+    JSON.stringify(post.lastCall.args[1]),
+    '{"identifiers":{"id":"user_1"},"notification_type":"com.example.order","attributes":{"order":"1001"},"content_state":{"status":"Packed"},"stale_date":1796703600}',
+  );
+
+  t.context.client.startLiveNotification(base);
+  t.deepEqual(post.lastCall.args, [url, base]);
+  t.is(
+    JSON.stringify(post.lastCall.args[1]),
+    '{"identifiers":{"id":"user_1"},"notification_type":"com.example.order","attributes":{"order":"1001"},"content_state":{"status":"Packed"}}',
+  );
+});
+
 test('#updateLiveNotification: posts the request and validates', (t) => {
   const post = sinon.stub(t.context.client.request, 'post');
   t.throws(() => (t.context.client.updateLiveNotification as any)(null), { message: 'request is required' });
@@ -3529,6 +3554,29 @@ test('#updateLiveNotification: posts the request and validates', (t) => {
   };
   t.context.client.updateLiveNotification(request);
   t.true(post.calledWith(`${API}/live_notifications/update`, request));
+});
+
+test('#updateLiveNotification: sends stale_date when set, and the same body without it', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  const url = `${API}/live_notifications/update`;
+  const base = { instance_id: '01JEXAMPLE0000000000000000', content_state: { status: 'Shipped' } };
+
+  t.context.client.updateLiveNotification({ ...base, stale_date: 1796703600 });
+  t.deepEqual(post.lastCall.args, [url, { ...base, stale_date: 1796703600 }]);
+  t.is(
+    JSON.stringify(post.lastCall.args[1]),
+    '{"instance_id":"01JEXAMPLE0000000000000000","content_state":{"status":"Shipped"},"stale_date":1796703600}',
+  );
+
+  t.context.client.updateLiveNotification({ ...base, stale_date: 0 });
+  t.deepEqual(post.lastCall.args, [url, { ...base, stale_date: 0 }]);
+
+  t.context.client.updateLiveNotification(base);
+  t.deepEqual(post.lastCall.args, [url, base]);
+  t.is(
+    JSON.stringify(post.lastCall.args[1]),
+    '{"instance_id":"01JEXAMPLE0000000000000000","content_state":{"status":"Shipped"}}',
+  );
 });
 
 test('#endLiveNotification: posts the request and validates', (t) => {
