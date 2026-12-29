@@ -9,7 +9,7 @@
 
 # Customer.io NodeJS
 
-A node client for the Customer.io Journeys [REST API](https://customer.io/docs/api/). If you're new to Customer.io, we recommend that you integrate with our [Data Pipelines JavaScript client](https://github.com/customerio/cdp-analytics-js) instead.
+A node client for the Customer.io Journeys [REST API](https://customer.io/docs/api/). If you send data only to Customer.io, use this library's [Track API](./docs/track.md) calls, as [About Customer.io's APIs](https://docs.customer.io/integrations/api/customerio-apis/) recommends. If you also send your data to other destinations, use the Pipelines API instead, through this library's [`PipelinesClient`](./docs/pipelines.md) or our [Data Pipelines JavaScript client](https://github.com/customerio/cdp-analytics-js).
 
 ## Supported Node.js versions
 
