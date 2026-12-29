@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.15.0](https://github.com/customerio/customerio-node/compare/v5.14.0...v5.15.0) (2026-12-29)
+
+
+### Features
+
+* **live_notifications:** let a start or update say when the content goes out of date ([#327](https://github.com/customerio/customerio-node/issues/327)) ([75acd49](https://github.com/customerio/customerio-node/commit/75acd495df384d2fe41cb15ea898f7904f9cb7c5))
+* **live_notifications:** let an end set when iOS removes the activity ([#326](https://github.com/customerio/customerio-node/issues/326)) ([9f8f889](https://github.com/customerio/customerio-node/commit/9f8f889761cf70e5dace854485ef57f11d893ac1))
+
 ## [5.14.0](https://github.com/customerio/customerio-node/compare/v5.13.2...v5.14.0) (2026-12-16)
 
 
