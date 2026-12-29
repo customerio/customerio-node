@@ -2866,7 +2866,7 @@ const { instance_id } = await api.startLiveNotification({
 #### Options
 
 - **request**: Object (required)
-  - _identifiers_: Exactly one of `{ id }`, `{ email }`, `{ phone }` or `{ internal }` (the `cio_id` without the `cio_` prefix) for a person who already exists (required)
+  - _identifiers_: Exactly one of `{ id }`, `{ email }`, `{ phone }` or `{ cio_id }` for a person who already exists (required). `cio_id` is the unique identifier Customer.io sets for the profile, like `03000001`, without the `cio_` prefix that other endpoints use (a prefixed value answers `400`). `{ internal }` is the older name for `cio_id` and still works
   - _notification_type_: The reverse-DNS activity type your app registered with the SDK (required)
   - _attributes_: Static fields used to create the activity, at least one (required)
   - _content_state_: The initial dynamic content, at least one field (required)
