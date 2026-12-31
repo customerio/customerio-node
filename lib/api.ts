@@ -134,8 +134,21 @@ export type TransactionalDeliveriesOptions = PaginationOptions & {
   get_tracked_responses?: boolean;
 };
 
-/** Message channel a metric/message query can be scoped to. */
-export type MetricType = 'email' | 'webhook' | 'twilio' | 'whatsapp' | 'slack' | 'push' | 'in_app';
+/**
+ * Message channel a metric/message query can be scoped to: the `type` filter on campaign and
+ * broadcast metrics and on message lists. It only filters what the API returns; filtering by
+ * `web_push` sends nothing.
+ */
+export type MetricType =
+  | 'email'
+  | 'webhook'
+  | 'twilio'
+  | 'whatsapp'
+  | 'slack'
+  | 'push'
+  | 'web_push'
+  | 'in_app'
+  | 'live_notification';
 
 /** Resolution (bucket size) for time-series metric reports. */
 export type MetricResolution = 'hours' | 'hourly' | 'days' | 'daily' | 'weeks' | 'weekly' | 'months' | 'monthly';
