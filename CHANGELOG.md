@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [5.17.0](https://github.com/customerio/customerio-node/compare/v5.16.0...v5.17.0) (2026-12-31)
+
+
+### Features
+
+* **customers:** accept phone as an identifier type ([#332](https://github.com/customerio/customerio-node/issues/332)) ([130120b](https://github.com/customerio/customerio-node/commit/130120bf807f1d7d09fb51598eac9be7f6e80adf))
+* **metrics:** accept web_push and live_notification as channel filters ([#333](https://github.com/customerio/customerio-node/issues/333)) ([41b53d2](https://github.com/customerio/customerio-node/commit/41b53d249cdcdd59715ddfd94409f265ec7366f5))
+
 ## [5.16.0](https://github.com/customerio/customerio-node/compare/v5.15.0...v5.16.0) (2026-12-29)
 
 
