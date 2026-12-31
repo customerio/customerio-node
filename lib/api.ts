@@ -680,7 +680,14 @@ export type CollectionWriteInput = {
   path?: string;
 };
 
-/** An email-suppression category for the ESP (deliverability) endpoints. */
+/**
+ * An email-suppression category for the ESP (deliverability) endpoints.
+ *
+ * {@link APIClient.getSuppressions} takes all four.
+ * {@link APIClient.createSuppression}, {@link APIClient.deleteSuppression} and
+ * {@link APIClient.getDomainSuppressions} take only `bounces` or `spam_reports`; the API answers
+ * `400` for `blocks` and `invalid_emails` there.
+ */
 export type SuppressionType = 'blocks' | 'bounces' | 'spam_reports' | 'invalid_emails';
 
 /** Options for {@link APIClient.getSuppressions} (offset-based). */
@@ -4726,7 +4733,8 @@ export class APIClient {
    * List suppressions in a category for a single sending domain (cursor-based pagination).
    *
    * @param domainName The sending domain.
-   * @param suppressionType One of `blocks`, `bounces`, `spam_reports`, `invalid_emails`.
+   * @param suppressionType `bounces` or `spam_reports`. The API answers `400` for `blocks` and
+   *   `invalid_emails` here; {@link APIClient.getSuppressions} still takes all four.
    * @param options Optional filter and pagination. See {@link DomainSuppressionsOptions}.
    * @returns The parsed JSON response body (`{ category, suppressions: [...], next }`).
    * @throws {MissingParamError} If `domainName` or `suppressionType` is empty.
@@ -4754,7 +4762,8 @@ export class APIClient {
   /**
    * Add an email address to a suppression category.
    *
-   * @param suppressionType One of `blocks`, `bounces`, `spam_reports`, `invalid_emails`.
+   * @param suppressionType `bounces` or `spam_reports`. The API answers `400` for `blocks` and
+   *   `invalid_emails`, which can't be added to.
    * @param email The email address to suppress.
    * @returns The parsed JSON response body.
    * @throws {MissingParamError} If `suppressionType` or `email` is empty.
@@ -4776,7 +4785,8 @@ export class APIClient {
   /**
    * Remove an email address from a suppression category.
    *
-   * @param suppressionType One of `blocks`, `bounces`, `spam_reports`, `invalid_emails`.
+   * @param suppressionType `bounces` or `spam_reports`. The API answers `400` for `blocks` and
+   *   `invalid_emails`, which can't be removed from.
    * @param email The email address to unsuppress.
    * @returns The parsed JSON response body (empty on success — the API returns 204).
    * @throws {MissingParamError} If `suppressionType` or `email` is empty.
