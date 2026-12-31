@@ -1643,7 +1643,7 @@ export class APIClient {
     }
 
     if (!isIdentifierType(idType)) {
-      throw new Error('idType must be one of "id", "cio_id", or "email"');
+      throw new Error('idType must be one of "id", "cio_id", "email", or "phone"');
     }
 
     return this.request.get(`${this.apiRoot}/customers/${encodeURIComponent(id)}/attributes?id_type=${idType}`);
@@ -1664,7 +1664,7 @@ export class APIClient {
     }
 
     if (options.idType !== undefined && !isIdentifierType(options.idType)) {
-      throw new Error('idType must be one of "id", "cio_id", or "email"');
+      throw new Error('idType must be one of "id", "cio_id", "email", or "phone"');
     }
 
     const query = buildQueryString({
@@ -1693,7 +1693,7 @@ export class APIClient {
     }
 
     if (options.idType !== undefined && !isIdentifierType(options.idType)) {
-      throw new Error('idType must be one of "id", "cio_id", or "email"');
+      throw new Error('idType must be one of "id", "cio_id", "email", or "phone"');
     }
 
     const query = buildQueryString({
@@ -1727,7 +1727,7 @@ export class APIClient {
     }
 
     if (!isIdentifierType(idType)) {
-      throw new Error('idType must be one of "id", "cio_id", or "email"');
+      throw new Error('idType must be one of "id", "cio_id", "email", or "phone"');
     }
 
     const query = buildQueryString({
@@ -1754,7 +1754,7 @@ export class APIClient {
     }
 
     if (!isIdentifierType(idType)) {
-      throw new Error('idType must be one of "id", "cio_id", or "email"');
+      throw new Error('idType must be one of "id", "cio_id", "email", or "phone"');
     }
 
     const query = buildQueryString({ id_type: idType });
@@ -1780,7 +1780,7 @@ export class APIClient {
     }
 
     if (options.idType !== undefined && !isIdentifierType(options.idType)) {
-      throw new Error('idType must be one of "id", "cio_id", or "email"');
+      throw new Error('idType must be one of "id", "cio_id", "email", or "phone"');
     }
 
     const query = buildQueryString({ id_type: options.idType, language: options.language });
@@ -1879,7 +1879,7 @@ export class APIClient {
     }
 
     if (idType !== undefined && !isIdentifierType(idType)) {
-      throw new Error('idType must be one of "id", "cio_id", or "email"');
+      throw new Error('idType must be one of "id", "cio_id", "email", or "phone"');
     }
 
     const query = buildQueryString({ id_type: idType });
@@ -1991,7 +1991,7 @@ export class APIClient {
    */
   listActivities(options: ListActivitiesOptions = {}) {
     if (options.idType !== undefined && !isIdentifierType(options.idType)) {
-      throw new Error('idType must be one of "id", "cio_id", or "email"');
+      throw new Error('idType must be one of "id", "cio_id", "email", or "phone"');
     }
 
     const query = buildQueryString({

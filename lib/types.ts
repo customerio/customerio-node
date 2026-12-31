@@ -1,14 +1,18 @@
 /**
- * The three identifier kinds Customer.io accepts for a person.
+ * The identifier kinds Customer.io accepts for a person.
  *
  * - `Id` — your application's user id
  * - `Email` — the person's email address
  * - `CioId` — Customer.io's internal stable id (prefix with `cio_` when used as a path segment)
+ * - `Phone` — the person's phone number in E.164 format, like `+14155552671`. The API takes it only
+ *   when phone is enabled as an identifier in your workspace settings, and answers `400` otherwise.
+ *   {@link TrackClient.mergeCustomers} does not take it.
  */
 export enum IdentifierType {
   Id = 'id',
   Email = 'email',
   CioId = 'cio_id',
+  Phone = 'phone',
 }
 
 /** Comparison operators supported in attribute and object conditions. */

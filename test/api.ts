@@ -850,7 +850,7 @@ test('#getAttributes: fails without id', (t) => {
 test('#getAttributes: fails if id_type is not id, cio_id nor email', (t) => {
   sinon.stub(t.context.client.request, 'get');
   t.throws(() => (t.context.client.getAttributes as any)(1, 'first_name'), {
-    message: 'idType must be one of "id", "cio_id", or "email"',
+    message: 'idType must be one of "id", "cio_id", "email", or "phone"',
   });
   t.falsy(
     (t.context.client.request.get as SinonStub).calledWith(`${RegionUS.apiUrl}/customers/1/attributes?id_type=id`),
@@ -860,7 +860,7 @@ test('#getAttributes: fails if id_type is not id, cio_id nor email', (t) => {
 test('#getAttributes: fails if id_type is null', (t) => {
   sinon.stub(t.context.client.request, 'get');
   t.throws(() => (t.context.client.getAttributes as any)(1, null), {
-    message: 'idType must be one of "id", "cio_id", or "email"',
+    message: 'idType must be one of "id", "cio_id", "email", or "phone"',
   });
   t.falsy(
     (t.context.client.request.get as SinonStub).calledWith(`${RegionUS.apiUrl}/customers/1/attributes?id_type=id`),
@@ -1333,7 +1333,7 @@ test('#getCustomerActivities: requires customerId', (t) => {
 
 test('#getCustomerActivities: validates idType', (t) => {
   t.throws(() => t.context.client.getCustomerActivities('1', { idType: 'nope' as any }), {
-    message: 'idType must be one of "id", "cio_id", or "email"',
+    message: 'idType must be one of "id", "cio_id", "email", or "phone"',
   });
 });
 
@@ -1364,7 +1364,7 @@ test('#getCustomerMessages: forwards timestamp filters', (t) => {
 test('#getCustomerMessages: requires customerId and validates idType', (t) => {
   t.throws(() => (t.context.client.getCustomerMessages as any)(''), { message: 'customerId is required' });
   t.throws(() => t.context.client.getCustomerMessages('1', { idType: 'nope' as any }), {
-    message: 'idType must be one of "id", "cio_id", or "email"',
+    message: 'idType must be one of "id", "cio_id", "email", or "phone"',
   });
 });
 
@@ -1388,7 +1388,7 @@ test('#getCustomerRelationships: sends id_type when it is not the default', (t) 
 test('#getCustomerRelationships: validates idType before the request', (t) => {
   const get = sinon.stub(t.context.client.request, 'get');
   t.throws(() => t.context.client.getCustomerRelationships('1', {}, 'nope' as any), {
-    message: 'idType must be one of "id", "cio_id", or "email"',
+    message: 'idType must be one of "id", "cio_id", "email", or "phone"',
   });
   t.false(get.called);
 });
@@ -1397,7 +1397,7 @@ test('#getCustomerSegments: defaults id_type to id and validates', (t) => {
   const get = sinon.stub(t.context.client.request, 'get');
   t.throws(() => (t.context.client.getCustomerSegments as any)(''), { message: 'customerId is required' });
   t.throws(() => t.context.client.getCustomerSegments('1', 'nope' as any), {
-    message: 'idType must be one of "id", "cio_id", or "email"',
+    message: 'idType must be one of "id", "cio_id", "email", or "phone"',
   });
   t.context.client.getCustomerSegments('1');
   t.true(get.calledWith(`${API}/customers/1/segments?id_type=id`));
@@ -1409,7 +1409,7 @@ test('#getCustomerSubscriptionPreferences: forwards language and id_type', (t) =
     message: 'customerId is required',
   });
   t.throws(() => t.context.client.getCustomerSubscriptionPreferences('1', { idType: 'nope' as any }), {
-    message: 'idType must be one of "id", "cio_id", or "email"',
+    message: 'idType must be one of "id", "cio_id", "email", or "phone"',
   });
   t.context.client.getCustomerSubscriptionPreferences('1', { idType: IdentifierType.CioId, language: 'es-ES' });
   t.true(get.calledWith(`${API}/customers/1/subscription_preferences?id_type=cio_id&language=es-ES`));
@@ -1466,7 +1466,7 @@ test('#getCustomersAttributes: posts a non-empty ids array', (t) => {
 test('#getCustomersAttributes: forwards id_type and validates it', (t) => {
   const post = sinon.stub(t.context.client.request, 'post');
   t.throws(() => t.context.client.getCustomersAttributes(['1'], 'nope' as any), {
-    message: 'idType must be one of "id", "cio_id", or "email"',
+    message: 'idType must be one of "id", "cio_id", "email", or "phone"',
   });
   t.context.client.getCustomersAttributes(['a@example.com'], IdentifierType.Email);
   t.true(post.calledWith(`${API}/customers/attributes?id_type=email`, { ids: ['a@example.com'] }));
@@ -1530,7 +1530,7 @@ test('#listObjectTypes: gets the object_types endpoint', (t) => {
 test('#listActivities: forwards filters and validates idType', (t) => {
   const get = sinon.stub(t.context.client.request, 'get');
   t.throws(() => t.context.client.listActivities({ idType: 'nope' as any }), {
-    message: 'idType must be one of "id", "cio_id", or "email"',
+    message: 'idType must be one of "id", "cio_id", "email", or "phone"',
   });
   t.context.client.listActivities({ type: 'event', deleted: true, customerId: '1', idType: IdentifierType.Id });
   t.true(get.calledWith(`${API}/activities?type=event&deleted=true&customer_id=1&id_type=id`));
@@ -1540,6 +1540,56 @@ test('#listActivities: no options omits the query string', (t) => {
   const get = sinon.stub(t.context.client.request, 'get');
   t.context.client.listActivities();
   t.true(get.calledWith(`${API}/activities`));
+});
+
+test('#getAttributes: success with type phone', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.getAttributes('+15555550100', IdentifierType.Phone);
+  t.true(get.calledOnceWithExactly(`${API}/customers/%2B15555550100/attributes?id_type=phone`));
+});
+
+test('#getCustomerActivities: accepts idType phone', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.getCustomerActivities('+15555550100', { idType: IdentifierType.Phone, limit: 5 });
+  t.true(get.calledOnceWithExactly(`${API}/customers/%2B15555550100/activities?id_type=phone&limit=5`));
+});
+
+test('#getCustomerMessages: accepts idType phone', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.getCustomerMessages('+15555550100', { idType: IdentifierType.Phone });
+  t.true(get.calledOnceWithExactly(`${API}/customers/%2B15555550100/messages?id_type=phone`));
+});
+
+test('#getCustomerRelationships: sends id_type phone', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.getCustomerRelationships('+15555550100', { limit: 5 }, IdentifierType.Phone);
+  t.true(get.calledOnceWithExactly(`${API}/customers/%2B15555550100/relationships?id_type=phone&limit=5`));
+});
+
+test('#getCustomerSegments: accepts idType phone', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.getCustomerSegments('+15555550100', IdentifierType.Phone);
+  t.true(get.calledOnceWithExactly(`${API}/customers/%2B15555550100/segments?id_type=phone`));
+});
+
+test('#getCustomerSubscriptionPreferences: accepts idType phone', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.getCustomerSubscriptionPreferences('+15555550100', { idType: IdentifierType.Phone });
+  t.true(get.calledOnceWithExactly(`${API}/customers/%2B15555550100/subscription_preferences?id_type=phone`));
+});
+
+test('#getCustomersAttributes: accepts idType phone', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+  t.context.client.getCustomersAttributes(['+15555550100', '+15555550101'], IdentifierType.Phone);
+  t.true(
+    post.calledOnceWithExactly(`${API}/customers/attributes?id_type=phone`, { ids: ['+15555550100', '+15555550101'] }),
+  );
+});
+
+test('#listActivities: accepts idType phone', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  t.context.client.listActivities({ customerId: '+15555550100', idType: IdentifierType.Phone });
+  t.true(get.calledOnceWithExactly(`${API}/activities?customer_id=%2B15555550100&id_type=phone`));
 });
 
 // --- Batch 2: Segments & subscriptions (CDP-6266) ---

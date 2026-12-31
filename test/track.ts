@@ -327,6 +327,18 @@ test('#mergeCustomers: fails if id_type is not id, cio_id nor email', (t) => {
   });
 });
 
+test('#mergeCustomers: still refuses phone on either side and sends nothing', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+
+  t.throws(() => t.context.client.mergeCustomers(IdentifierType.Phone, '+15555550100', IdentifierType.Id, 'id2'), {
+    message: 'primaryIdType and secondaryIdType must be one of "id", "cio_id", or "email"',
+  });
+  t.throws(() => t.context.client.mergeCustomers(IdentifierType.Id, 'id1', IdentifierType.Phone, '+15555550100'), {
+    message: 'primaryIdType and secondaryIdType must be one of "id", "cio_id", or "email"',
+  });
+  t.false(post.called);
+});
+
 test('#batch posts to /api/v2/batch with the operations array', (t) => {
   const post = sinon.stub(t.context.client.request, 'post');
   const operations = [
@@ -428,12 +440,24 @@ test('#addCustomersToSegment appends id_type when provided', (t) => {
   );
 });
 
+test('#addCustomersToSegment accepts idType phone', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+
+  t.context.client.addCustomersToSegment(7, ['+15555550100'], IdentifierType.Phone);
+
+  t.true(
+    post.calledOnceWithExactly('https://track.customer.io/api/v1/segments/7/add_customers?id_type=phone', {
+      ids: ['+15555550100'],
+    }),
+  );
+});
+
 test('#addCustomersToSegment validates its inputs', (t) => {
   t.throws(() => t.context.client.addCustomersToSegment('', ['1']), { message: 'segmentId is required' });
   t.throws(() => t.context.client.addCustomersToSegment(7, []), { message: 'customerIds is required' });
   t.throws(() => (t.context.client.addCustomersToSegment as any)(7, '1'), { message: 'customerIds is required' });
   t.throws(() => t.context.client.addCustomersToSegment(7, ['1'], 'nope' as any), {
-    message: 'idType must be one of "id", "cio_id", or "email"',
+    message: 'idType must be one of "id", "cio_id", "email", or "phone"',
   });
 });
 
@@ -460,11 +484,23 @@ test('#removeCustomersFromSegment omits id_type when not provided', (t) => {
   );
 });
 
+test('#removeCustomersFromSegment accepts idType phone', (t) => {
+  const post = sinon.stub(t.context.client.request, 'post');
+
+  t.context.client.removeCustomersFromSegment(7, ['+15555550100'], IdentifierType.Phone);
+
+  t.true(
+    post.calledOnceWithExactly('https://track.customer.io/api/v1/segments/7/remove_customers?id_type=phone', {
+      ids: ['+15555550100'],
+    }),
+  );
+});
+
 test('#removeCustomersFromSegment validates its inputs', (t) => {
   t.throws(() => t.context.client.removeCustomersFromSegment('', ['1']), { message: 'segmentId is required' });
   t.throws(() => t.context.client.removeCustomersFromSegment(7, []), { message: 'customerIds is required' });
   t.throws(() => t.context.client.removeCustomersFromSegment(7, ['1'], 'nope' as any), {
-    message: 'idType must be one of "id", "cio_id", or "email"',
+    message: 'idType must be one of "id", "cio_id", "email", or "phone"',
   });
 });
 
