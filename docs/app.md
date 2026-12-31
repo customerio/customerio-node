@@ -2372,7 +2372,7 @@ api.deleteCollectionSource("src_1");
 
 ### ESP suppressions
 
-Manage the email-provider suppression lists. `suppressionType` is one of `"blocks"`, `"bounces"`, `"spam_reports"`, or `"invalid_emails"`.
+Manage the email-provider suppression lists. `suppressionType` is one of `"blocks"`, `"bounces"`, `"spam_reports"`, or `"invalid_emails"` for `getSuppressions`. `createSuppression`, `deleteSuppression` and `getDomainSuppressions` take only `"bounces"` or `"spam_reports"`; the API answers `400` for `"blocks"` and `"invalid_emails"` there.
 
 ### api.searchSuppression(email)
 
@@ -2410,7 +2410,7 @@ api.getDomainSuppressions("mail.example.com", "bounces", { limit: 100, start: cu
 #### Options
 
 - **domainName**: The sending domain (required)
-- **suppressionType**: One of `"blocks"` / `"bounces"` / `"spam_reports"` / `"invalid_emails"` (required)
+- **suppressionType**: `"bounces"` or `"spam_reports"` (required); the API answers `400` for `"blocks"` and `"invalid_emails"` here
 - **options**: Object (optional) — `limit` (1–1000, default 100), `email`, `start` (pagination cursor from a previous page's `next`)
 
 ### api.createSuppression(suppressionType, email)
@@ -2423,7 +2423,7 @@ api.createSuppression("bounces", "person@example.com");
 
 #### Options
 
-- **suppressionType**: One of `"blocks"` / `"bounces"` / `"spam_reports"` / `"invalid_emails"` (required)
+- **suppressionType**: `"bounces"` or `"spam_reports"` (required); the API answers `400` for `"blocks"` and `"invalid_emails"`
 - **email**: The email address to suppress (required)
 
 ### api.deleteSuppression(suppressionType, email)
@@ -2436,7 +2436,7 @@ api.deleteSuppression("bounces", "person@example.com");
 
 #### Options
 
-- **suppressionType**: One of `"blocks"` / `"bounces"` / `"spam_reports"` / `"invalid_emails"` (required)
+- **suppressionType**: `"bounces"` or `"spam_reports"` (required); the API answers `400` for `"blocks"` and `"invalid_emails"`
 - **email**: The email address to unsuppress (required)
 
 ### Reporting webhooks
