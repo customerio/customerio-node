@@ -310,7 +310,7 @@ api.getAttributes("1", IdentifierType.ID);
 #### Options
 
 - **id**: Customer identifier, String or number (required)
-- **id_type**: One of the ID types - "id" / "email" / "cio_id" (default is "id")
+- **id_type**: One of the ID types - "id" / "email" / "cio_id" / "phone" (default is "id"). Pass a phone number in E.164 format, like `+14155552671`; the API takes `phone` only when it is enabled as an identifier in your workspace settings
 
 ### api.getCustomerActivities(customerId, options)
 
@@ -324,7 +324,7 @@ api.getCustomerActivities("1", { type: "event", name: "purchase", limit: 50 });
 
 - **customerId**: Customer identifier, String or number (required)
 - **options**: Object (optional)
-  - _idType_: One of "id" / "email" / "cio_id" (defaults to "id")
+  - _idType_: One of "id" / "email" / "cio_id" / "phone" (defaults to "id")
   - _start_: Pagination cursor from a previous page's `next`
   - _limit_: Maximum number of results
   - _type_: Filter to a single [activity type](https://docs.customer.io/api/app/#operation/listCustomerActivities)
@@ -356,7 +356,7 @@ api.getCustomerRelationships("person@example.com", {}, IdentifierType.Email);
 
 - **customerId**: Customer identifier, String or number (required)
 - **options**: Object (optional) — `start`, `limit`
-- **idType**: One of the ID types - "id" / "email" / "cio_id" (default is "id")
+- **idType**: One of the ID types - "id" / "email" / "cio_id" / "phone" (default is "id")
 
 ### api.getCustomerSegments(customerId, idType)
 
@@ -369,7 +369,7 @@ api.getCustomerSegments("1", IdentifierType.Id);
 #### Options
 
 - **customerId**: Customer identifier, String or number (required)
-- **idType**: One of "id" / "email" / "cio_id" (default is "id")
+- **idType**: One of "id" / "email" / "cio_id" / "phone" (default is "id")
 
 ### api.getCustomerSubscriptionPreferences(customerId, options)
 
@@ -446,7 +446,7 @@ api.getCustomersAttributes(["a@example.com"], IdentifierType.Email);
 #### Options
 
 - **ids**: A non-empty array of customer identifiers (required)
-- **idType**: One of "id" / "email" / "cio_id" (optional); every value in `ids` must be this kind
+- **idType**: One of "id" / "email" / "cio_id" / "phone" (optional); every value in `ids` must be this kind
 
 ### api.getObjectAttributes(objectTypeId, objectId, idType)
 

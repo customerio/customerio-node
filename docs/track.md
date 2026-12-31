@@ -57,7 +57,7 @@ If you need to suppress a person, please use [`cio.suppress`](#ciosuppressid).
 
 When you merge two people, you pick a primary person and merge a secondary, duplicate person into it. The primary person remains after the merge and the secondary is deleted. This process is permanent: you cannot recover the secondary person.
 
-The first and third parameters represent the identifier for the primary and secondary people respectively—one of `id`, `email`, or `cio_id`. The second and fourth parameters are the identifier values for the primary and secondary people respectively.
+The first and third parameters represent the identifier for the primary and secondary people respectively—one of `id`, `email`, or `cio_id` (a merge does not take `phone`). The second and fourth parameters are the identifier values for the primary and secondary people respectively.
 
 ```javascript
 // cio.mergeCustomers("primaryType", "primaryIdentifier", "secondaryType", "secondaryIdentifier")
@@ -265,7 +265,7 @@ cio.addCustomersToSegment(7, ["a@example.com"], IdentifierType.Email);
 
 - **segmentId**: The manual segment's id (required)
 - **customerIds**: Array of 1–1000 identifiers, matching `idType` (required, non-empty)
-- **idType**: One of `id`, `email`, or `cio_id` (optional; the API defaults to `id`)
+- **idType**: One of `id`, `email`, `cio_id`, or `phone` (optional; the API defaults to `id`). Pass phone numbers in E.164 format, like `+14165552368`; the API takes `phone` only when it is enabled as an identifier in your workspace settings
 
 ### cio.removeCustomersFromSegment(segmentId, customerIds, idType)
 

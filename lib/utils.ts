@@ -15,6 +15,14 @@ export const isIdentifierType = (value: unknown) => {
 };
 
 /**
+ * Returns `true` if `value` is an identifier kind a merge takes: `id`, `email` or `cio_id`.
+ * A merge does not take `phone`, so this is intentionally narrower than {@link isIdentifierType}.
+ */
+export const isMergeIdentifierType = (value: unknown) => {
+  return value === IdentifierType.Id || value === IdentifierType.Email || value === IdentifierType.CioId;
+};
+
+/**
  * Returns `true` if `value` is a valid object identifier kind (`object_id` or
  * `cio_object_id`). Objects use a different id vocabulary than people, so this
  * is intentionally separate from {@link isIdentifierType}.

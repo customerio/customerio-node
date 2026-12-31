@@ -8,7 +8,7 @@ import type {
 } from './request';
 import Request from './request';
 import { Region, RegionUS } from './regions';
-import { isEmpty, isIdentifierType, MissingParamError } from './utils';
+import { isEmpty, isIdentifierType, isMergeIdentifierType, MissingParamError } from './utils';
 import type { IdentifierType } from './types';
 
 type TrackDefaults = RequestDefaults & { region: Region; url?: string; retry?: Partial<RetryOptions> };
@@ -314,7 +314,8 @@ export class TrackClient {
    * @param secondaryId Identifier value for the profile to be merged in.
    * @returns The parsed JSON response body.
    * @throws {MissingParamError} If either `primaryId` or `secondaryId` is empty.
-   * @throws {Error} If either identifier type is not one of {@link IdentifierType}.
+   * @throws {Error} If either identifier type is not `id`, `email` or `cio_id`. A merge does not
+   *   take {@link IdentifierType.Phone}.
    */
   mergeCustomers(
     primaryIdType: IdentifierType,
@@ -330,7 +331,7 @@ export class TrackClient {
       throw new MissingParamError('secondaryId');
     }
 
-    if (!isIdentifierType(primaryIdType) || !isIdentifierType(secondaryIdType)) {
+    if (!isMergeIdentifierType(primaryIdType) || !isMergeIdentifierType(secondaryIdType)) {
       throw new Error('primaryIdType and secondaryIdType must be one of "id", "cio_id", or "email"');
     }
 
@@ -401,7 +402,7 @@ export class TrackClient {
     }
 
     if (idType != null && !isIdentifierType(idType)) {
-      throw new Error('idType must be one of "id", "cio_id", or "email"');
+      throw new Error('idType must be one of "id", "cio_id", "email", or "phone"');
     }
 
     const query = idType ? `?id_type=${idType}` : '';
@@ -434,7 +435,7 @@ export class TrackClient {
     }
 
     if (idType != null && !isIdentifierType(idType)) {
-      throw new Error('idType must be one of "id", "cio_id", or "email"');
+      throw new Error('idType must be one of "id", "cio_id", "email", or "phone"');
     }
 
     const query = idType ? `?id_type=${idType}` : '';
