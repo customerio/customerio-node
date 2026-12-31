@@ -2626,7 +2626,7 @@ api.getMessages({ metric: "delivered", type: "email", limit: 50 });
   - _limit_: Maximum number of results
   - _drafts_: Return only drafts (`true`) or exclude them (default)
   - _metric_: Filter to a delivery metric (e.g. `delivered`, `opened`, `bounced`)
-  - _type_: Scope to a channel ("email" / "webhook" / "twilio" / "whatsapp" / "slack" / "push" / "in_app")
+  - _type_: Scope to a channel ("email" / "webhook" / "twilio" / "whatsapp" / "slack" / "push" / "web_push" / "in_app" / "live_notification"). The same values filter campaign and broadcast metrics and message lists; a filter only narrows what the API returns and sends nothing
   - _campaign_id_ / _action_id_ / _newsletter_id_ / _transactional_id_ / _trigger_id_ / _template_id_ / _content_id_: Scope to a single resource
   - _start_ts_ / _end_ts_: Unix timestamp bounds (seconds)
   - _associations_: Include related campaigns/actions/newsletters/contents

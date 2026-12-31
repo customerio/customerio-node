@@ -3254,6 +3254,31 @@ test('#getMessages: forwards filters and pagination', (t) => {
   );
 });
 
+test('#getMessages and campaign/broadcast metrics and messages: send web_push and live_notification as given', (t) => {
+  const get = sinon.stub(t.context.client.request, 'get');
+  for (const type of ['web_push', 'live_notification'] as const) {
+    get.resetHistory();
+    t.context.client.getMessages({ type });
+    t.true(get.calledOnceWithExactly(`${API}/messages?type=${type}`));
+
+    get.resetHistory();
+    t.context.client.getCampaignMetrics(9, { type, res: 'days' });
+    t.true(get.calledOnceWithExactly(`${API}/campaigns/9/metrics?type=${type}&res=days`));
+
+    get.resetHistory();
+    t.context.client.getCampaignMessages(9, { type });
+    t.true(get.calledOnceWithExactly(`${API}/campaigns/9/messages?type=${type}`));
+
+    get.resetHistory();
+    t.context.client.getBroadcastMetrics(4, { type });
+    t.true(get.calledOnceWithExactly(`${API}/broadcasts/4/metrics?type=${type}`));
+
+    get.resetHistory();
+    t.context.client.getBroadcastMessages(4, { type });
+    t.true(get.calledOnceWithExactly(`${API}/broadcasts/4/messages?type=${type}`));
+  }
+});
+
 test('#getMessage: gets a single message with expansions and validates', (t) => {
   const get = sinon.stub(t.context.client.request, 'get');
   t.throws(() => t.context.client.getMessage(''), { message: 'messageId is required' });
